@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -17,13 +19,7 @@ jobs:
 
       - name: Unzip newest project zip
         run: |
-          best=""
-          bestn=-1
-          for f in FileManagerApp*.zip; do
-            n=$(echo "$f" | grep -o '([0-9]*)' | tr -d '()' || true)
-            n=${n:-0}
-            if [ "$n" -gt "$bestn" ]; then bestn=$n; best="$f"; fi
-          done
+          best=$(git log --diff-filter=AM --name-only --pretty=format: -- 'FileManagerApp*.zip' | grep -v '^$' | head -1)
           echo "Using: $best"
           unzip -q "$best"
 
