@@ -20,8 +20,38 @@ jobs:
       - name: Unzip newest project zip
         run: |
           best=$(git log --diff-filter=AM --name-only --pretty=format: -- 'FileManagerApp*.zip' | grep -v '^$' | head -1)
+          test -n "$best"
           echo "Using: $best"
           unzip -q "$best"
+
+      - name: Apply Kotlin compile compatibility fixes
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          screens = Path("app/src/main/java/com/example/filemanager/Screens.kt")
+          if screens.exists():
+              lines = screens.read_text(encoding="utf-8").splitlines()
+              required = "import androidx.compose.ui.text.font.FontWeight"
+              if required not in lines:
+                  package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
+                  if package_index is None:
+                      raise SystemExit("Screens.kt package declaration not found")
+                  lines.insert(package_index + 1, required)
+                  screens.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          else:
+              raise SystemExit(f"Expected source file not found: {screens}")
+
+          viewer = Path("app/src/main/java/com/example/filemanager/Viewer.kt")
+          if viewer.exists():
+              source = viewer.read_text(encoding="utf-8")
+              annotation = "@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)"
+              if annotation not in source:
+                  viewer.write_text(annotation + "\n" + source, encoding="utf-8")
+          else:
+              raise SystemExit(f"Expected source file not found: {viewer}")
+          PY
 
       - uses: gradle/actions/setup-gradle@v4
         with:
