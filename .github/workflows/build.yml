@@ -67,14 +67,17 @@ jobs:
           gradle = Path("app/build.gradle.kts")
           s = gradle.read_text(encoding="utf-8")
           if "val admobAppId =" not in s:
-              s = s.replace(
-                  'plugins {\\n    id("com.android.application")\\n    id("org.jetbrains.kotlin.android")\\n}',
-                  'plugins {\\n    id("com.android.application")\\n    id("org.jetbrains.kotlin.android")\\n}\\n'
-                  'val admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544~3347511713"\\n'
-                  'val admobBannerId = System.getenv("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/6300978111"\\n'
-                  'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"\\n',
-                  1
+              plugin_start = s.find("plugins {")
+              plugin_end = s.find("}\n", plugin_start)
+              if plugin_start < 0 or plugin_end < 0:
+                  raise SystemExit("Gradle plugins block not found")
+              declarations = (
+                  '\nval admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544~3347511713"'
+                  '\nval admobBannerId = System.getenv("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/6300978111"'
+                  '\nval admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"'
+                  '\n'
               )
+              s = s[:plugin_end + 2] + declarations + s[plugin_end + 2:]
           s = s.replace('versionCode = 12', 'versionCode = 13')
           s = s.replace('versionName = "2.0.1"', 'versionName = "2.0.2"')
           s = s.replace('buildFeatures { compose = true }', 'buildFeatures { compose = true; buildConfig = true }')
