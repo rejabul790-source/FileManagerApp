@@ -334,60 +334,69 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           p = Path("app/src/main/java/com/example/filemanager/Storage.kt")
           s = p.read_text(encoding="utf-8")
 
-          protected = """    fun isProtectedPath(path: String): Boolean {
-                  val parts = path.lowercase().split('/')
-                  val names = setOf("dcim", "pictures", "movies", "music", "documents",
+          old_junk = """    fun isJunk(i: ScanInfo): Boolean {
+                  if (i.name == ".nomedia") return false
+                  val e = i.name.substringAfterLast('.', "").lowercase()
+                  return i.size == 0L || e in JUNK_EXT
+              }"""
+          new_junk = """    fun isProtectedPath(path: String): Boolean {
+                  val protected = setOf("dcim", "pictures", "movies", "music", "documents",
                       "download", "downloads", "android", "whatsapp", "telegram",
                       "bluetooth", "playit", "alarms", "ringtones", "notifications")
-                  return parts.any { it in names }
-              }"""
-
-          if "fun isProtectedPath(path: String)" not in s:
-              pattern = r'    fun isJunk\\(i: ScanInfo\\): Boolean \\{.*?\\n    \\}'
-              replacement = protected + """
+                  return path.lowercase().split('/').any { it in protected }
+              }
 
               fun isJunk(i: ScanInfo): Boolean {
-                  if (isProtectedPath(i.path) || i.name.startsWith(".")) return false
-                  val ext = i.name.substringAfterLast('.', "").lowercase()
-                  return ext in JUNK_EXT
+                  if (i.name == ".nomedia" || i.name.startsWith(".") || isProtectedPath(i.path)) return false
+                  val e = i.name.substringAfterLast('.', "").lowercase()
+                  return e in JUNK_EXT
               }"""
-              s, count = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.S)
-              if count != 1:
-                  raise SystemExit("Could not safely locate isJunk in Storage.kt")
-          else:
-              s = re.sub(
-                  r'    fun isJunk\\(i: ScanInfo\\): Boolean \\{.*?\\n    \\}',
-                  lambda _: """    fun isJunk(i: ScanInfo): Boolean {
-                  if (isProtectedPath(i.path) || i.name.startsWith(".")) return false
-                  val ext = i.name.substringAfterLast('.', "").lowercase()
-                  return ext in JUNK_EXT
-              }""",
-                  s, count=1, flags=re.S
-              )
+          if old_junk in s:
+              s = s.replace(old_junk, new_junk, 1)
+          elif "fun isProtectedPath(path: String)" not in s:
+              raise SystemExit("Expected isJunk block not found; refusing unsafe patch")
 
-          s, count = re.subn(
-              r'    fun junkKind\\(i: ScanInfo\\): String\\? \\{.*?\\n    \\}',
-              lambda _: """    fun junkKind(i: ScanInfo): String? {
-                  if (i.name == ".nomedia" || i.name.startsWith(".") || isProtectedPath(i.path)) return null
-                  val ext = i.name.substringAfterLast('.', "").lowercase()
+          old_kind = """    fun junkKind(i: ScanInfo): String? {
+                  if (i.name == ".nomedia") return null
+                  val p = i.path.lowercase()
+                  if (p.contains("/.thumbnails/") || p.contains("/cache/")) return "Cache Files"
+                  val e = i.name.substringAfterLast('.', "").lowercase()
                   return when {
-                      ext == "log" -> "Log Files"
-                      ext in TEMP_EXT -> "Temporary Files"
+                      e == "log" -> "Log Files"
+                      e in TEMP_EXT -> "Temporary Files"
+                      i.size == 0L -> "Empty Files"
                       else -> null
                   }
-              }""",
-              s, count=1, flags=re.S
+              }"""
+          new_kind = """    fun junkKind(i: ScanInfo): String? {
+                  if (i.name == ".nomedia" || i.name.startsWith(".") || isProtectedPath(i.path)) return null
+                  val e = i.name.substringAfterLast('.', "").lowercase()
+                  return when {
+                      e == "log" -> "Log Files"
+                      e in TEMP_EXT -> "Temporary Files"
+                      else -> null
+                  }
+              }"""
+          if old_kind in s:
+              s = s.replace(old_kind, new_kind, 1)
+          elif 'i.size == 0L -> "Empty Files"' in s:
+              raise SystemExit("Expected junkKind block not found; refusing unsafe patch")
+
+          s = s.replace(
+              'if (k.isDirectory) {\\n                    if (k.name == "Android") continue\\n                    jobs.add(async(Dispatchers.IO) { walkInto(k, out, known) })\\n                } else if (known.add(k.path)) {',
+              'if (k.isDirectory) {\\n                    if (Storage.isProtectedPath(k.path) || k.name.startsWith(".")) continue\\n                    jobs.add(async(Dispatchers.IO) { walkInto(k, out, known) })\\n                } else if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".") && known.add(k.path)) {'
           )
-          if count != 1:
-              raise SystemExit("Could not safely locate junkKind in Storage.kt")
+          s = s.replace(
+              'if (k.isDirectory) {\\n                    stack.add(k)\\n                } else if (known.add(k.path)) {',
+              'if (k.isDirectory) {\\n                    if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".")) stack.add(k)\\n                } else if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".") && known.add(k.path)) {'
+          )
 
           p.write_text(s, encoding="utf-8")
-          print("Cleanup now excludes protected folders and zero-byte files.")
+          print("Applied conservative cleanup and scanner protections.")
           PY
 
       - uses: gradle/actions/setup-gradle@v4
