@@ -438,7 +438,7 @@ jobs:
           activity = root / "java/com/example/filemanager/MainActivity.kt"
           a = activity.read_text(encoding="utf-8")
           a = a.replace('Text("File Manager", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(top = 12.dp))',
-                        'Text("File Manager", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))')
+                        'Text("File Manager", color = Color.White, fontSize = 25.sp, modifier = Modifier.padding(top = 12.dp))')
           activity.write_text(a, encoding="utf-8")
           print("Premium File Manager branding and navy/cyan/purple theme applied.")
           PY
