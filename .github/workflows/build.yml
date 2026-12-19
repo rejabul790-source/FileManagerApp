@@ -399,15 +399,49 @@ jobs:
           print("Applied conservative cleanup and scanner protections.")
           PY
 
-      - name: Inspect app branding and browser source
+      - name: Apply premium File Manager branding and design
         working-directory: FileManagerApp
         run: |
-          echo "=== APP RESOURCE FILES ==="
-          find app/src/main -maxdepth 5 -type f | sort | head -160
-          echo "=== APP LABEL REFERENCES ==="
-          grep -RInE 'app_name|Rise To Win|RISE TO WIN|File Manager' app/src/main/AndroidManifest.xml app/src/main/res/values app/src/main/java/com/example/filemanager 2>/dev/null | head -100 || true
-          echo "=== BROWSER AND DOWNLOAD COMPOSABLES ==="
-          grep -RInE 'fun .*Browser|fun .*Download|WebView|DownloadManager|WebChromeClient|onCreateWindow|tab' app/src/main/java/com/example/filemanager 2>/dev/null | head -180 || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("app/src/main")
+          strings = root / "res/values/strings.xml"
+          xml = strings.read_text(encoding="utf-8")
+          xml = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">File Manager</string>', xml)
+          strings.write_text(xml, encoding="utf-8")
+
+          # Premium adaptive launcher mark: blue folder with cyan/purple highlights.
+          drawable = root / "res/drawable"
+          drawable.mkdir(parents=True, exist_ok=True)
+          (drawable / "ic_launcher_fg.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#00C8FF" android:pathData="M12,30 C12,24 16,20 22,20 L43,20 L52,29 L86,29 C92,29 96,33 96,39 L96,79 C96,85 92,89 86,89 L22,89 C16,89 12,85 12,79 Z"/>
+              <path android:fillColor="#176BFF" android:pathData="M12,42 C12,37 16,34 22,34 L86,34 C92,34 96,38 96,44 L96,80 C96,86 92,90 86,90 L22,90 C16,90 12,86 12,80 Z"/>
+              <path android:fillColor="#8B5CFF" android:pathData="M18,48 L90,48 L90,80 C90,84 87,87 83,87 L25,87 C21,87 18,84 18,80 Z"/>
+              <path android:fillColor="#FFFFFF" android:alpha="0.92" android:pathData="M34,57 L46,57 L54,65 L75,65 L75,72 L51,72 L43,64 L34,64 Z"/>
+              <path android:fillColor="#00E5FF" android:pathData="M68,24 L77,24 L77,33 L68,33 Z"/>
+          </vector>""", encoding="utf-8")
+
+          # Give the app a consistent deep-navy premium surface and brighter accent palette.
+          theme = root / "java/com/example/filemanager/Theme.kt"
+          t = theme.read_text(encoding="utf-8")
+          t = t.replace("Color(0xFF0B1020)", "Color(0xFF071329)")
+          t = t.replace("Color(0xFF101A33)", "Color(0xFF0C1D3B)")
+          t = t.replace("Color(0xFF111B36)", "Color(0xFF10264A)")
+          t = t.replace("Color(0xFF1B2A4A)", "Color(0xFF183867)")
+          t = t.replace("Color(0xFF00D4FF)", "Color(0xFF27D9FF)")
+          theme.write_text(t, encoding="utf-8")
+
+          # Improve system bar treatment to match the premium dark palette.
+          activity = root / "java/com/example/filemanager/MainActivity.kt"
+          a = activity.read_text(encoding="utf-8")
+          a = a.replace('Text("File Manager", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(top = 12.dp))',
+                        'Text("File Manager", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))')
+          activity.write_text(a, encoding="utf-8")
+          print("Premium File Manager branding and navy/cyan/purple theme applied.")
+          PY
 
       - uses: gradle/actions/setup-gradle@v4
         with:
