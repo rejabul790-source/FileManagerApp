@@ -105,6 +105,230 @@ jobs:
           print("AdMob configuration injected (production IDs from repository secrets; test IDs used when secrets are empty).")
           PY
 
+      - name: Upgrade file actions, More tools and cloud picker
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("app/src/main/java/com/example/filemanager")
+          ns = root / "NewScreens.kt"
+          s = ns.read_text(encoding="utf-8")
+
+          old = 'Cat("More", R.drawable.ic_more, Neon.Gray, "files")'
+          new = 'Cat("More", R.drawable.ic_more, Neon.Gray, "tools")'
+          if old in s:
+              s = s.replace(old, new, 1)
+          elif new not in s:
+              raise SystemExit("Home More tile target not found")
+
+          start = s.find("@Composable\nfun ToolsScreen(")
+          end = s.find("// ------------------------------------------------------------- Downloads", start)
+          if start < 0 or end < 0:
+              raise SystemExit("ToolsScreen replacement boundaries not found")
+          tools = """@Composable
+          fun ToolsScreen(onOpen: (String) -> Unit) {
+              val tools = listOf(
+                  Triple(R.drawable.ic_cleanup, "Junk Cleaner", "cleanup"),
+                  Triple(R.drawable.ic_analysis, "Storage Analysis", "analysis"),
+                  Triple(R.drawable.ic_search, "Powerful Search", "search"),
+                  Triple(R.drawable.ic_bin, "Recycle Bin", "bin"),
+                  Triple(R.drawable.ic_vault, "Private Vault", "vault"),
+                  Triple(R.drawable.ic_lock, "App Lock", "lock"),
+                  Triple(R.drawable.ic_cloud, "Cloud Files", "cloud")
+              )
+              val desc = mapOf(
+                  "cleanup" to "Review junk and duplicate files",
+                  "analysis" to "See storage by file category",
+                  "search" to "Find files by name or extension",
+                  "bin" to "Restore or permanently remove files",
+                  "vault" to "Keep private files protected",
+                  "lock" to "Lock the File Manager app",
+                  "cloud" to "Open files from Drive and other providers"
+              )
+              Column(Modifier.fillMaxSize().padding(14.dp)) {
+                  Text("More tools", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                  Text("Useful tools for managing every file", fontSize = 12.sp, color = DIM,
+                      modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
+                  LazyVerticalGrid(
+                      columns = GridCells.Fixed(2),
+                      modifier = Modifier.weight(1f),
+                      horizontalArrangement = Arrangement.spacedBy(10.dp),
+                      verticalArrangement = Arrangement.spacedBy(10.dp)
+                  ) {
+                      gridItems(tools, key = { it.third }) { t ->
+                          NeonCard(
+                              Modifier.fillMaxWidth().height(154.dp).clickable { onOpen(t.third) }
+                          ) {
+                              Column(
+                                  Modifier.fillMaxSize().padding(12.dp),
+                                  verticalArrangement = Arrangement.SpaceBetween
+                              ) {
+                                  IconImg(t.first, 46)
+                                  Column {
+                                      Text(t.second, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                      Text(desc[t.third] ?: "", fontSize = 11.sp, color = DIM,
+                                          maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                  }
+                                  Text("OPEN  →", fontSize = 10.sp, color = Neon.Cyan,
+                                      fontWeight = FontWeight.Bold)
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          """
+          s = s[:start] + tools + s[end:]
+
+          cloud_start = s.find("@Composable\nfun CloudScreen()")
+          if cloud_start < 0:
+              raise SystemExit("CloudScreen not found")
+          cloud = """@Composable
+          fun CloudScreen() {
+              val ctx = LocalContext.current
+              var selectedName by remember { mutableStateOf("") }
+              val picker = rememberLauncherForActivityResult(
+                  ActivityResultContracts.OpenDocument()
+              ) { uri ->
+                  if (uri != null) {
+                      try {
+                          ctx.contentResolver.takePersistableUriPermission(
+                              uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                          )
+                      } catch (_: Exception) { }
+                      selectedName = uri.lastPathSegment ?: "Cloud file selected"
+                      val mime = ctx.contentResolver.getType(uri) ?: "*/*"
+                      try {
+                          val view = Intent(Intent.ACTION_VIEW)
+                              .setDataAndType(uri, mime)
+                              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                          ctx.startActivity(Intent.createChooser(view, "Open file"))
+                      } catch (_: Exception) {
+                          toast(ctx, "No compatible app found to open this file")
+                      }
+                  }
+              }
+              Column(
+                  Modifier.fillMaxSize().padding(20.dp),
+                  verticalArrangement = Arrangement.spacedBy(14.dp)
+              ) {
+                  Text("Cloud files", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                  NeonCard(Modifier.fillMaxWidth()) {
+                      IconBox("☁️", Neon.Blue, 64)
+                      Spacer(Modifier.height(10.dp))
+                      Text("Open files from your cloud accounts", fontWeight = FontWeight.SemiBold)
+                      Text(
+                          "Choose Google Drive, OneDrive or another storage provider from Android's secure file picker. The provider must be installed and signed in on this phone.",
+                          color = DIM, fontSize = 12.sp,
+                          modifier = Modifier.padding(vertical = 8.dp)
+                      )
+                      Button(
+                          onClick = { picker.launch(arrayOf("*/*")) },
+                          modifier = Modifier.fillMaxWidth()
+                      ) { Text("Browse cloud files") }
+                  }
+                  if (selectedName.isNotBlank()) {
+                      Text("Last selected: " + selectedName, color = DIM, fontSize = 12.sp)
+                  }
+              }
+          }
+          """
+          s = s[:cloud_start] + cloud
+          ns.write_text(s, encoding="utf-8")
+
+          screens = root / "Screens.kt"
+          a = screens.read_text(encoding="utf-8")
+          old_open = """fun openPath(ctx: Context, f: File) {
+              try {
+                  val i = Intent(Intent.ACTION_VIEW)
+                      .setDataAndType(fsUri(ctx, f), Repo.mimeOf(f.name))
+                      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                  ctx.startActivity(i)
+              } catch (e: Exception) {
+                  toast(ctx, "No app found to open this file")
+              }
+          }"""
+          new_open = """fun openFileUri(ctx: Context, uri: Uri, name: String) {
+              val ext = name.substringAfterLast('.', "").lowercase()
+              val mime = when (ext) {
+                  "pdf" -> "application/pdf"
+                  "apk" -> "application/vnd.android.package-archive"
+                  "zip" -> "application/zip"
+                  "txt" -> "text/plain"
+                  "csv" -> "text/csv"
+                  else -> Repo.mimeOf(name)
+              }
+              try {
+                  if (ext == "apk" && Build.VERSION.SDK_INT >= 26 &&
+                      !ctx.packageManager.canRequestPackageInstalls()) {
+                      ctx.startActivity(
+                          Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                              Uri.parse("package:" + ctx.packageName))
+                      )
+                      toast(ctx, "Allow install unknown apps, then tap the APK again")
+                      return
+                  }
+                  val intent = Intent(Intent.ACTION_VIEW)
+                      .setDataAndType(uri, mime)
+                      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                  if (ext == "apk") ctx.startActivity(intent)
+                  else ctx.startActivity(Intent.createChooser(intent, "Open with"))
+              } catch (e: Exception) {
+                  toast(ctx, if (ext == "apk") "APK install could not start. Check Install unknown apps permission."
+                      else "No compatible app found. Install a PDF or document viewer.")
+              }
+          }
+
+          fun openPath(ctx: Context, f: File) {
+              openFileUri(ctx, fsUri(ctx, f), f.name)
+          }"""
+          if old_open in a:
+              a = a.replace(old_open, new_open, 1)
+          elif "fun openFileUri(ctx: Context, uri: Uri, name: String)" not in a:
+              raise SystemExit("openPath function did not match expected source")
+          screens.write_text(a, encoding="utf-8")
+
+          s = ns.read_text(encoding="utf-8")
+          old_item = """fun openFileItem(ctx: Context, item: FileItem) {
+              try {
+                  val i = Intent(Intent.ACTION_VIEW)
+                      .setDataAndType(fileItemUri(ctx, item), Repo.mimeOf(item.name))
+                      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                  ctx.startActivity(i)
+              } catch (e: Exception) {
+                  toast(ctx, "No app found to open this file")
+              }
+          }"""
+          new_item = """fun openFileItem(ctx: Context, item: FileItem) {
+              openFileUri(ctx, fileItemUri(ctx, item), item.name)
+          }"""
+          if old_item in s:
+              s = s.replace(old_item, new_item, 1)
+          elif "fun openFileItem(ctx: Context, item: FileItem)" not in s:
+              raise SystemExit("openFileItem function not found")
+          ns.write_text(s, encoding="utf-8")
+
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          m = manifest.read_text(encoding="utf-8")
+          if "android.permission.REQUEST_INSTALL_PACKAGES" not in m:
+              m = m.replace(
+                  '<uses-permission android:name="android.permission.INTERNET" />',
+                  '<uses-permission android:name="android.permission.INTERNET" />\n'
+                  '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+                  1
+              )
+          manifest.write_text(m, encoding="utf-8")
+
+          gradle = Path("app/build.gradle.kts")
+          g = gradle.read_text(encoding="utf-8")
+          g = g.replace("versionCode = 13", "versionCode = 14")
+          g = g.replace('versionName = "2.0.2"', 'versionName = "2.0.3"')
+          gradle.write_text(g, encoding="utf-8")
+          print("Applied More tools, cloud file picker, PDF/APK open handling and version 2.0.3.")
+          PY
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
