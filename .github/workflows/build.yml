@@ -329,6 +329,52 @@ jobs:
           print("Applied More tools, cloud file picker, PDF/APK open handling and version 2.0.3.")
           PY
 
+      - name: Safety fix for Cleanup and duplicate scanner
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/src/main/java/com/example/filemanager/Storage.kt")
+          s = p.read_text(encoding="utf-8")
+          s, n = re.subn(
+              r'    fun isJunk\(i: ScanInfo\): Boolean \{.*?\n    \}',
+              '''    fun isJunk(i: ScanInfo): Boolean {
+                  if (isProtectedPath(i.path) || i.name.startsWith(".")) return false
+                  val e = i.name.substringAfterLast('.', "").lowercase()
+                  return e in JUNK_EXT
+              }
+
+              fun isProtectedPath(path: String): Boolean {
+                  val parts = path.replace('\\\\', '/').lowercase().split('/')
+                  val protected = setOf("dcim", "pictures", "movies", "music", "documents",
+                      "download", "downloads", "android", "whatsapp", "telegram",
+                      "bluetooth", "playit", "alarms", "ringtones", "notifications")
+                  return parts.any { it in protected }
+              }''', s, count=1, flags=re.S)
+          if n != 1 and "fun isProtectedPath(path: String)" not in s:
+              raise SystemExit("isJunk block not found; aborting safely")
+          s, n = re.subn(
+              r'    fun junkKind\(i: ScanInfo\): String\? \{.*?\n    \}',
+              '''    fun junkKind(i: ScanInfo): String? {
+                  if (i.name == ".nomedia" || i.name.startsWith(".") || isProtectedPath(i.path)) return null
+                  val e = i.name.substringAfterLast('.', "").lowercase()
+                  return when {
+                      e == "log" -> "Log Files"
+                      e in TEMP_EXT -> "Temporary Files"
+                      else -> null
+                  }
+              }''', s, count=1, flags=re.S)
+          if n != 1 and 'i.size == 0L -> "Empty Files"' in s:
+              raise SystemExit("junkKind block not found; aborting safely")
+          s = s.replace(
+              "if (k.isDirectory) {\\n                    stack.add(k)\\n                } else if (known.add(k.path)) {",
+              "if (k.isDirectory) {\\n                    if (!k.name.startsWith(\\".\\") && !Storage.isProtectedPath(k.path)) stack.add(k)\\n                } else if (!k.name.startsWith(\\".\\") && !Storage.isProtectedPath(k.path) && known.add(k.path)) {"
+          )
+          p.write_text(s, encoding="utf-8")
+          print("Cleanup safety patch applied.")
+          PY
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
