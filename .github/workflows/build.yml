@@ -399,6 +399,16 @@ jobs:
           print("Applied conservative cleanup and scanner protections.")
           PY
 
+      - name: Inspect app branding and browser source
+        working-directory: FileManagerApp
+        run: |
+          echo "=== APP RESOURCE FILES ==="
+          find app/src/main -maxdepth 5 -type f | sort | head -160
+          echo "=== APP LABEL REFERENCES ==="
+          grep -RInE 'app_name|Rise To Win|RISE TO WIN|File Manager' app/src/main/AndroidManifest.xml app/src/main/res/values app/src/main/java/com/example/filemanager 2>/dev/null | head -100 || true
+          echo "=== BROWSER AND DOWNLOAD COMPOSABLES ==="
+          grep -RInE 'fun .*Browser|fun .*Download|WebView|DownloadManager|WebChromeClient|onCreateWindow|tab' app/src/main/java/com/example/filemanager 2>/dev/null | head -180 || true
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
