@@ -517,3 +517,29 @@ jobs:
           path: |
             FileManagerApp/app/build/outputs/apk/debug/app-debug.apk
             FileManagerApp/app/build/outputs/bundle/debug/app-debug.aab
+
+      - name: Package patched source for code audit
+        working-directory: FileManagerApp
+        run: |
+          set -euo pipefail
+          echo "=== Ad SDK and placement audit ==="
+          grep -RniE 'play-services-ads|MobileAds|AdView|AdManagerAdView|InterstitialAd|RewardedAd' app/build.gradle.kts app/src/main 2>/dev/null | head -120 || true
+          mkdir -p audit
+          {
+            echo "Build source audit"
+            echo "Commit: $GITHUB_SHA"
+            echo "Package: com.example.filemanager"
+            echo "Ad SDK / placements:"
+            grep -RniE 'play-services-ads|MobileAds|AdView|AdManagerAdView|InterstitialAd|RewardedAd' app/build.gradle.kts app/src/main 2>/dev/null || true
+            echo "Main source files:"
+            find app/src/main -type f | sort
+          } > audit/source-audit.txt
+          cd ..
+          zip -qr FileManagerApp-patched-source.zip FileManagerApp -x 'FileManagerApp/.gradle/*' 'FileManagerApp/**/build/*'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filemanager-source-audit
+          path: |
+            FileManagerApp-patched-source.zip
+            FileManagerApp/audit/source-audit.txt
