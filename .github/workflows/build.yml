@@ -583,7 +583,7 @@ jobs:
           fun BannerAd() {
               val ctx = androidx.compose.ui.platform.LocalContext.current
               AndroidView(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).sizeIn(minHeight = 50.dp),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(50.dp),
                   factory = { context ->
                       val widthDp = (context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density).toInt()
                       AdView(context).apply {
