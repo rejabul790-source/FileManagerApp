@@ -495,7 +495,7 @@ jobs:
           s = p.read_text()
           if "import androidx.compose.foundation.layout.height" not in s:
               s = s.replace("package com.example.filemanager\\n", "package com.example.filemanager\\n\\nimport androidx.compose.foundation.layout.height\\n", 1)
-          s = s.replace('versionCode = 16', 'versionCode = 20').replace('versionCode = 17', 'versionCode = 20').replace('versionName = "2.1.0"', 'versionName = "2.5.0"').replace('versionName = "2.2.0"', 'versionName = "2.5.0"')
+          s = s.replace('versionCode = 16', 'versionCode = 21').replace('versionCode = 17', 'versionCode = 21').replace('versionName = "2.1.0"', 'versionName = "2.6.0"').replace('versionName = "2.2.0"', 'versionName = "2.6.0"')
           p.write_text(s)
 
           p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
@@ -556,7 +556,7 @@ jobs:
           PY
           grep -q "fun InterstitialNavigationAd" app/src/main/java/com/example/filemanager/MainActivity.kt
           grep -q "InterstitialAd.load" app/src/main/java/com/example/filemanager/MainActivity.kt
-          grep -q 'versionCode = 20' app/build.gradle.kts
+          grep -q 'versionCode = 21' app/build.gradle.kts
           echo "Version 2.4.0 and interstitial navigation placement verified."
           
       - name: Apply complete premium reference home design
@@ -568,7 +568,7 @@ jobs:
           grep -q 'Smart Tools' app/src/main/java/com/example/filemanager/NewScreens.kt
           grep -q 'Upgrade to Pro' app/src/main/java/com/example/filemanager/NewScreens.kt
           grep -q 'Built-in Browser' app/src/main/java/com/example/filemanager/NewScreens.kt
-          grep -q 'versionCode = 20' app/build.gradle.kts
+          grep -q 'versionCode = 21' app/build.gradle.kts
           echo "Reference home redesign applied and verified."
 
       - name: Fix AdMob real-unit loading and diagnostics
@@ -579,6 +579,7 @@ jobs:
           p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
           s = p.read_text()
           s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\nimport com.google.android.gms.ads.AdListener\nimport android.util.Log")
+          s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth\\nimport androidx.compose.foundation.layout.height")
           start = s.index("@Composable\nfun BannerAd() {")
           end = s.index("\n@Composable\nfun AdGate", start)
           banner = '''@Composable
@@ -622,7 +623,7 @@ jobs:
           PY
           grep -q 'getCurrentOrientationAnchoredAdaptiveBannerAdSize' app/src/main/java/com/example/filemanager/MainActivity.kt
           grep -q 'Banner failed:' app/src/main/java/com/example/filemanager/MainActivity.kt
-          grep -q 'versionCode = 20' app/build.gradle.kts
+          grep -q 'versionCode = 21' app/build.gradle.kts
 
       - uses: gradle/actions/setup-gradle@v4
         with:
