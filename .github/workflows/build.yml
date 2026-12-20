@@ -72,8 +72,8 @@ jobs:
               if plugin_start < 0 or plugin_end < 0:
                   raise SystemExit("Gradle plugins block not found")
               declarations = (
-                  '\nval admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544~3347511713"'
-                  '\nval admobBannerId = System.getenv("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/6300978111"'
+                  '\nval admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276~6450373480"'
+                  '\nval admobBannerId = System.getenv("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5875658419"'
                   '\nval admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"'
                   '\n'
               )
@@ -323,8 +323,10 @@ jobs:
 
           gradle = Path("app/build.gradle.kts")
           g = gradle.read_text(encoding="utf-8")
-          g = g.replace("versionCode = 13", "versionCode = 14")
-          g = g.replace('versionName = "2.0.2"', 'versionName = "2.0.3"')
+          g = g.replace("versionCode = 13", "versionCode = 15")
+          g = g.replace("versionCode = 14", "versionCode = 15")
+          g = g.replace('versionName = "2.0.2"', 'versionName = "2.0.4"')
+          g = g.replace('versionName = "2.0.3"', 'versionName = "2.0.4"')
           gradle.write_text(g, encoding="utf-8")
           print("Applied More tools, cloud file picker, PDF/APK open handling and version 2.0.3.")
           PY
@@ -449,7 +451,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: FileManagerApp
-        run: gradle assembleDebug --no-daemon
+        run: gradle clean assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
