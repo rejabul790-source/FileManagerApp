@@ -561,7 +561,7 @@ jobs:
         working-directory: FileManagerApp
         run: |
           set -euo pipefail
-          python3 .github/scripts/redesign_home.py
+          python3 ../.github/scripts/redesign_home.py
           grep -q 'Phone Storage' app/src/main/java/com/example/filemanager/NewScreens.kt
           grep -q 'Smart Tools' app/src/main/java/com/example/filemanager/NewScreens.kt
           grep -q 'Upgrade to Pro' app/src/main/java/com/example/filemanager/NewScreens.kt
