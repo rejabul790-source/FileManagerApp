@@ -53,6 +53,24 @@ jobs:
               raise SystemExit(f"Expected source file not found: {viewer}")
           PY
 
+      - name: Set Play target API 36 and release version
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          s, c1 = re.subn(r'compileSdk\s*=\s*\d+', 'compileSdk = 36', s, count=1)
+          s, c2 = re.subn(r'targetSdk\s*=\s*\d+', 'targetSdk = 36', s, count=1)
+          s, c3 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 16', s, count=1)
+          s, c4 = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.1.0"', s, count=1)
+          if not all((c1,c2,c3,c4)):
+              raise SystemExit(f"Could not safely update Gradle values: compileSdk={c1}, targetSdk={c2}, versionCode={c3}, versionName={c4}")
+          p.write_text(s, encoding="utf-8")
+          print("Configured compileSdk/targetSdk 36 and version 2.1.0 (versionCode 16).")
+          PY
+
       - name: Configure AdMob IDs and app version
         working-directory: FileManagerApp
         env:
@@ -471,9 +489,9 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Build debug APK
+      - name: Build APK and Android App Bundle
         working-directory: FileManagerApp
-        run: gradle clean assembleDebug --no-daemon
+        run: gradle clean assembleDebug bundleDebug --no-daemon
 
       - name: Verify APK package, SDK compatibility and signature
         working-directory: FileManagerApp
@@ -489,7 +507,13 @@ jobs:
           "$BT/aapt" dump badging "$APK" | grep -q "package: name='com.example.filemanager'"
           echo "APK validation passed."
 
+      - name: Verify debug App Bundle is present
+        working-directory: FileManagerApp
+        run: test -s app/build/outputs/bundle/debug/app-debug.aab
+
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: FileManagerApp/app/build/outputs/apk/debug/app-debug.apk
+          name: app-debug-apk-and-aab
+          path: |
+            FileManagerApp/app/build/outputs/apk/debug/app-debug.apk
+            FileManagerApp/app/build/outputs/bundle/debug/app-debug.aab
