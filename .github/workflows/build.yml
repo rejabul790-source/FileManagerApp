@@ -475,6 +475,20 @@ jobs:
         working-directory: FileManagerApp
         run: gradle clean assembleDebug --no-daemon
 
+      - name: Verify APK package, SDK compatibility and signature
+        working-directory: FileManagerApp
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "APK size: $(stat -c%s "$APK") bytes"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)"
+          "$BT/aapt" dump badging "$APK" | grep -q "package: name='com.example.filemanager'"
+          echo "APK validation passed."
+
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
