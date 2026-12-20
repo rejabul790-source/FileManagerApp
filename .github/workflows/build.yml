@@ -95,15 +95,15 @@ jobs:
           if 'val admobInterstitialId =' not in s:
               s = s.replace(
                   'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"',
-                  'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"\\n'
-                  'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5694503042"\\n'
+                  'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"\n'
+                  'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5694503042"\n'
                   'val admobRewardedId = System.getenv("ADMOB_REWARDED_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/8021283487"'
               )
           if 'AD_INTERSTITIAL_ID' not in s:
               s = s.replace(
                   'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")',
-                  'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")\\n'
-                  '        buildConfigField("String", "AD_INTERSTITIAL_ID", "\\\"$admobInterstitialId\\\"")\\n'
+                  'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")\n'
+                  '        buildConfigField("String", "AD_INTERSTITIAL_ID", "\\\"$admobInterstitialId\\\"")\n'
                   '        buildConfigField("String", "AD_REWARDED_ID", "\\\"$admobRewardedId\\\"")'
               )
           gradle.write_text(s, encoding="utf-8")
@@ -122,7 +122,7 @@ jobs:
           a = a.replace('// Google TEST ad unit IDs. Replace with your real IDs after AdMob approval.',
               '// AdMob unit IDs are injected from the configured app build settings.')
           a = a.replace('const val AD_BANNER = BuildConfig.AD_BANNER_ID',
-              'const val AD_BANNER = BuildConfig.AD_BANNER_ID\\nconst val AD_INTERSTITIAL = BuildConfig.AD_INTERSTITIAL_ID\\nconst val AD_REWARDED = BuildConfig.AD_REWARDED_ID')
+              'const val AD_BANNER = BuildConfig.AD_BANNER_ID\nconst val AD_INTERSTITIAL = BuildConfig.AD_INTERSTITIAL_ID\nconst val AD_REWARDED = BuildConfig.AD_REWARDED_ID')
           activity.write_text(a, encoding="utf-8")
           print("AdMob app, banner, app-open, interstitial and rewarded IDs configured.")
           PY
@@ -411,12 +411,12 @@ jobs:
               raise SystemExit("Expected junkKind block not found; refusing unsafe patch")
 
           s = s.replace(
-              'if (k.isDirectory) {\\n                    if (k.name == "Android") continue\\n                    jobs.add(async(Dispatchers.IO) { walkInto(k, out, known) })\\n                } else if (known.add(k.path)) {',
-              'if (k.isDirectory) {\\n                    if (Storage.isProtectedPath(k.path) || k.name.startsWith(".")) continue\\n                    jobs.add(async(Dispatchers.IO) { walkInto(k, out, known) })\\n                } else if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".") && known.add(k.path)) {'
+              'if (k.isDirectory) {\n                    if (k.name == "Android") continue\n                    jobs.add(async(Dispatchers.IO) { walkInto(k, out, known) })\n                } else if (known.add(k.path)) {',
+              'if (k.isDirectory) {\n                    if (Storage.isProtectedPath(k.path) || k.name.startsWith(".")) continue\n                    jobs.add(async(Dispatchers.IO) { walkInto(k, out, known) })\n                } else if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".") && known.add(k.path)) {'
           )
           s = s.replace(
-              'if (k.isDirectory) {\\n                    stack.add(k)\\n                } else if (known.add(k.path)) {',
-              'if (k.isDirectory) {\\n                    if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".")) stack.add(k)\\n                } else if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".") && known.add(k.path)) {'
+              'if (k.isDirectory) {\n                    stack.add(k)\n                } else if (known.add(k.path)) {',
+              'if (k.isDirectory) {\n                    if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".")) stack.add(k)\n                } else if (!Storage.isProtectedPath(k.path) && !k.name.startsWith(".") && known.add(k.path)) {'
           )
 
           p.write_text(s, encoding="utf-8")
