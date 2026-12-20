@@ -579,7 +579,7 @@ jobs:
           p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
           s = p.read_text()
           s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\nimport com.google.android.gms.ads.AdListener\nimport android.util.Log")
-          s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth\\nimport androidx.compose.foundation.layout.height")
+          s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth" + chr(10) + "import androidx.compose.foundation.layout.height")
           start = s.index("@Composable\nfun BannerAd() {")
           end = s.index("\n@Composable\nfun AdGate", start)
           banner = '''@Composable
