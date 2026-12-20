@@ -96,8 +96,8 @@ jobs:
               s = s.replace(
                   'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"',
                   'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"\\n'
-                  'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/1033173712"\\n'
-                  'val admobRewardedId = System.getenv("ADMOB_REWARDED_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/5224354917"'
+                  'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5694503042"\\n'
+                  'val admobRewardedId = System.getenv("ADMOB_REWARDED_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/8021283487"'
               )
           if 'AD_INTERSTITIAL_ID' not in s:
               s = s.replace(
