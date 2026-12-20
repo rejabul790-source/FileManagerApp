@@ -59,6 +59,8 @@ jobs:
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
           ADMOB_APP_OPEN_ID: ${{ secrets.ADMOB_APP_OPEN_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+          ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
         run: |
           python3 - <<'PY'
           import os
@@ -90,6 +92,20 @@ jobs:
                   '        buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")',
                   1
               )
+          if 'val admobInterstitialId =' not in s:
+              s = s.replace(
+                  'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"',
+                  'val admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"\\n'
+                  'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/1033173712"\\n'
+                  'val admobRewardedId = System.getenv("ADMOB_REWARDED_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/5224354917"'
+              )
+          if 'AD_INTERSTITIAL_ID' not in s:
+              s = s.replace(
+                  'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")',
+                  'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")\\n'
+                  '        buildConfigField("String", "AD_INTERSTITIAL_ID", "\\\"$admobInterstitialId\\\"")\\n'
+                  '        buildConfigField("String", "AD_REWARDED_ID", "\\\"$admobRewardedId\\\"")'
+              )
           gradle.write_text(s, encoding="utf-8")
 
           manifest = Path("app/src/main/AndroidManifest.xml")
@@ -101,8 +117,14 @@ jobs:
           a = activity.read_text(encoding="utf-8")
           a = a.replace('const val AD_APP_OPEN = "ca-app-pub-3940256099942544/9257395921"', 'const val AD_APP_OPEN = BuildConfig.AD_APP_OPEN_ID')
           a = a.replace('const val AD_BANNER = "ca-app-pub-3940256099942544/9214589741"', 'const val AD_BANNER = BuildConfig.AD_BANNER_ID')
+          a = a.replace('const val AD_APP_OPEN = "ca-app-pub-3940256099942544/9257395921"', 'const val AD_APP_OPEN = BuildConfig.AD_APP_OPEN_ID')
+          a = a.replace('const val AD_BANNER = "ca-app-pub-3940256099942544/9214589741"', 'const val AD_BANNER = BuildConfig.AD_BANNER_ID')
+          a = a.replace('// Google TEST ad unit IDs. Replace with your real IDs after AdMob approval.',
+              '// AdMob unit IDs are injected from the configured app build settings.')
+          a = a.replace('const val AD_BANNER = BuildConfig.AD_BANNER_ID',
+              'const val AD_BANNER = BuildConfig.AD_BANNER_ID\\nconst val AD_INTERSTITIAL = BuildConfig.AD_INTERSTITIAL_ID\\nconst val AD_REWARDED = BuildConfig.AD_REWARDED_ID')
           activity.write_text(a, encoding="utf-8")
-          print("AdMob configuration injected (production IDs from repository secrets; test IDs used when secrets are empty).")
+          print("AdMob app, banner, app-open, interstitial and rewarded IDs configured.")
           PY
 
       - name: Upgrade file actions, More tools and cloud picker
