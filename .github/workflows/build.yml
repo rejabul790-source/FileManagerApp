@@ -577,8 +577,8 @@ jobs:
           p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
           s = p.read_text()
           s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\nimport com.google.android.gms.ads.AdListener\nimport android.util.Log")
-          start = s.index("@Composable\\nfun BannerAd() {")
-          end = s.index("\\n@Composable\\nfun AdGate", start)
+          start = s.index("@Composable\nfun BannerAd() {")
+          end = s.index("\n@Composable\nfun AdGate", start)
           banner = '''@Composable
           fun BannerAd() {
               val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -601,8 +601,8 @@ jobs:
           '''
           s = s[:start] + banner + s[end:]
           # The project has no user-owned App Open ad-unit ID. Never ship Google's test App Open unit as if it were monetizing.
-          start = s.index("@Composable\\nfun AdGate(")
-          end = s.index("\\n\\n@Composable\\nprivate fun InterstitialNavigationAd", start)
+          start = s.index("@Composable\nfun AdGate(")
+          end = s.index("\n\n@Composable\nprivate fun InterstitialNavigationAd", start)
           gate = '''@Composable
           fun AdGate(activity: Activity, onDone: () -> Unit) {
               LaunchedEffect(Unit) { onDone() }
@@ -614,7 +614,7 @@ jobs:
               }
           }'''
           s = s[:start] + gate + s[end:]
-          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\\n', '')
+          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\n', '')
           p.write_text(s)
           print("Adaptive real banner with diagnostic callbacks enabled; test App Open placement removed.")
           PY
