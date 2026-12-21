@@ -504,11 +504,11 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
           s = p.read_text()
-          s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\\nimport com.google.android.gms.ads.AdListener\\nimport android.util.Log")
+          s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\nimport com.google.android.gms.ads.AdListener\nimport android.util.Log")
           s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth" + chr(10) + "import androidx.compose.foundation.layout.height")
-          start = s.index("@Composable\\nfun BannerAd() {")
-          gate_start = s.index("@Composable\\nfun AdGate(", start)
-          next_start = s.find("\\n@Composable", gate_start + len("@Composable\\nfun AdGate("))
+          start = s.index("@Composable\nfun BannerAd() {")
+          gate_start = s.index("@Composable\nfun AdGate(", start)
+          next_start = s.find("\n@Composable", gate_start + len("@Composable\nfun AdGate("))
           if next_start < 0:
               next_start = len(s)
           banner = """@Composable
@@ -540,8 +540,8 @@ jobs:
                   }
               }
           }"""
-          s = s[:start] + banner + "\\n\\n" + gate + s[next_start:]
-          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\\n', '')
+          s = s[:start] + banner + "\n\n" + gate + s[next_start:]
+          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\n', '')
           p.write_text(s)
           print("Adaptive banner placement patched with load/failure diagnostics.")
           PY
