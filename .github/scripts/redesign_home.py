@@ -234,6 +234,10 @@ print("Version 3.0.0 / 23 set.")
 # Files tab row: no permanent checkboxes; enter selection by long-press.
 screens = Path("app/src/main/java/com/example/filemanager/Screens.kt")
 ss = screens.read_text(encoding="utf-8")
+
+# combinedClickable is experimental in this Compose version; opt in at file scope.
+if not ss.startswith("@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)"):
+    ss = "@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)\n" + ss
 imp = "import androidx.compose.foundation.combinedClickable"
 if imp not in ss:
     anchor = "import androidx.compose.foundation.clickable"
