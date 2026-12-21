@@ -94,7 +94,7 @@ jobs:
               declarations = (
                   '\nval admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276~6450373480"'
                   '\nval admobBannerId = System.getenv("ADMOB_BANNER_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5875658419"'
-                  '\nval admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/9257395921"'
+                  '\nval admobAppOpenId = System.getenv("ADMOB_APP_OPEN_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5433563451"'
                   '\n'
               )
               s = s[:plugin_end + 2] + declarations + s[plugin_end + 2:]
@@ -497,57 +497,15 @@ jobs:
           grep -q 'versionCode = 23' app/build.gradle.kts
           echo "Reference home redesign applied and verified."
 
-      - name: Fix AdMob real-unit loading and diagnostics
+      - name: Verify configured AdMob production IDs
         working-directory: FileManagerApp
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
-          s = p.read_text()
-          s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\nimport com.google.android.gms.ads.AdListener\nimport android.util.Log")
-          s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth" + chr(10) + "import androidx.compose.foundation.layout.height")
-          start = s.index("@Composable\nfun BannerAd() {")
-          gate_start = s.index("@Composable\nfun AdGate(", start)
-          next_start = s.find("\n@Composable", gate_start + len("@Composable\nfun AdGate("))
-          if next_start < 0:
-              next_start = len(s)
-          banner = """@Composable
-          fun BannerAd() {
-              AndroidView(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(50.dp),
-                  factory = { context ->
-                      val widthDp = (context.resources.displayMetrics.widthPixels / context.resources.displayMetrics.density).toInt()
-                      AdView(context).apply {
-                          adUnitId = AD_BANNER
-                          setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
-                          adListener = object : AdListener() {
-                              override fun onAdLoaded() { Log.i("FileManagerAds", "Banner loaded: " + adUnitId) }
-                              override fun onAdFailedToLoad(error: LoadAdError) { Log.e("FileManagerAds", "Banner failed: " + error.code + " / " + error.message) }
-                          }
-                          loadAd(AdRequest.Builder().build())
-                      }
-                  }
-              )
-          }
-          """
-          gate = """@Composable
-          fun AdGate(activity: Activity, onDone: () -> Unit) {
-              LaunchedEffect(Unit) { onDone() }
-              Box(Modifier.fillMaxSize().background(Neon.bgBrush), contentAlignment = Alignment.Center) {
-                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                      Image(painter = painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(96.dp))
-                      Text("File Manager", color = Color.White, fontSize = 25.sp, modifier = Modifier.padding(top = 12.dp))
-                  }
-              }
-          }"""
-          s = s[:start] + banner + "\n\n" + gate + s[next_start:]
-          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\n', '')
-          p.write_text(s)
-          print("Adaptive banner placement patched with load/failure diagnostics.")
-          PY
-          grep -q 'getCurrentOrientationAnchoredAdaptiveBannerAdSize' app/src/main/java/com/example/filemanager/MainActivity.kt
-          grep -q 'Banner failed:' app/src/main/java/com/example/filemanager/MainActivity.kt
-          grep -q 'versionCode = 23' app/build.gradle.kts
+          set -euo pipefail
+          grep -q 'AD_APP_OPEN_ID' app/build.gradle.kts
+          grep -q 'AD_BANNER_ID' app/build.gradle.kts
+          grep -q 'ca-app-pub-1045347731631276/5433563451' app/build.gradle.kts
+          grep -q 'ca-app-pub-1045347731631276/5875658419' app/build.gradle.kts
+          echo "AdMob App Open and Banner production IDs verified."
 
       - uses: gradle/actions/setup-gradle@v4
         with:
