@@ -605,6 +605,17 @@ jobs:
           print("Interstitial, opt-in Rewarded ad and version 24/3.0.1 integrated")
           PY
 
+      - name: Kotlin state compatibility for ad controllers
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
+          s = p.read_text(encoding="utf-8").replace("mutableIntStateOf(", "mutableStateOf(")
+          p.write_text(s, encoding="utf-8")
+          print("Using Compose-compatible mutableStateOf for counters.")
+          PY
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
