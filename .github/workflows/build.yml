@@ -507,6 +507,90 @@ jobs:
           grep -q 'ca-app-pub-1045347731631276/5875658419' app/build.gradle.kts
           echo "AdMob App Open and Banner production IDs verified."
 
+      - name: Integrate Interstitial and opt-in Rewarded ads
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("app/src/main/java/com/example/filemanager")
+          p = root / "MainActivity.kt"
+          a = p.read_text(encoding="utf-8")
+          if "import com.google.android.gms.ads.interstitial.InterstitialAd" not in a:
+              a = a.replace("import com.google.android.gms.ads.appopen.AppOpenAd", "import com.google.android.gms.ads.appopen.AppOpenAd\\nimport com.google.android.gms.ads.interstitial.InterstitialAd\\nimport com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback\\nimport com.google.android.gms.ads.rewarded.RewardedAd\\nimport com.google.android.gms.ads.rewarded.RewardedAdLoadCallback")
+          if "import androidx.compose.ui.platform.LocalContext" not in a:
+              a = a.replace("import androidx.compose.ui.Alignment", "import androidx.compose.ui.Alignment\\nimport androidx.compose.ui.platform.LocalContext")
+          a = a.replace('fun AppRoot() {\\n    var screen by remember { mutableStateOf("home") }', 'fun AppRoot() {\\n    val activity = LocalContext.current as Activity\\n    var screen by remember { mutableStateOf("home") }\\n    var navigationCount by remember { mutableIntStateOf(0) }')
+          a = a.replace('onClick = { screen = keys[i] },', 'onClick = { if (screen != keys[i]) { screen = keys[i]; navigationCount++ } },')
+          a = a.replace('                    screen == "tools" -> ToolsScreen { screen = it }', '                    screen == "tools" -> ToolsScreen(onOpen = { screen = it }, onWatchAd = { showRewardedAd(activity) })')
+          # Place the interstitial controller once inside AppRoot.
+          a = a.replace('    BackHandler(enabled = screen != "home") { screen = "home" }', '    BackHandler(enabled = screen != "home") { screen = "home"; navigationCount++ }\\n    InterstitialAdController(activity, navigationCount)')
+          if "fun InterstitialAdController(" not in a:
+              a += '''
+
+@Composable
+fun InterstitialAdController(activity: Activity, navigationCount: Int) {
+    var ad by remember { mutableStateOf<InterstitialAd?>(null) }
+    var lastShown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(activity) {
+        InterstitialAd.load(activity, AD_INTERSTITIAL, AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(value: InterstitialAd) { ad = value }
+                override fun onAdFailedToLoad(error: LoadAdError) { ad = null }
+            })
+    }
+    LaunchedEffect(navigationCount) {
+        if (navigationCount > 0 && navigationCount % 5 == 0 && navigationCount != lastShown) {
+            val ready = ad
+            if (ready != null) {
+                lastShown = navigationCount
+                ready.fullScreenContentCallback = object : FullScreenContentCallback() {
+                    override fun onAdDismissedFullScreenContent() { ad = null }
+                    override fun onAdFailedToShowFullScreenContent(error: AdError) { ad = null }
+                }
+                ready.show(activity)
+                InterstitialAd.load(activity, AD_INTERSTITIAL, AdRequest.Builder().build(),
+                    object : InterstitialAdLoadCallback() {
+                        override fun onAdLoaded(value: InterstitialAd) { ad = value }
+                        override fun onAdFailedToLoad(error: LoadAdError) { ad = null }
+                    })
+            }
+        }
+    }
+}
+
+fun showRewardedAd(activity: Activity) {
+    RewardedAd.load(activity, AD_REWARDED, AdRequest.Builder().build(),
+        object : RewardedAdLoadCallback() {
+            override fun onAdLoaded(ad: RewardedAd) {
+                ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                    override fun onAdDismissedFullScreenContent() { }
+                    override fun onAdFailedToShowFullScreenContent(error: AdError) { }
+                }
+                ad.show(activity) { /* No gated app feature is promised for this support ad. */ }
+            }
+            override fun onAdFailedToLoad(error: LoadAdError) { }
+        })
+}
+'''
+          p.write_text(a, encoding="utf-8")
+
+          p = root / "NewScreens.kt"
+          n = p.read_text(encoding="utf-8")
+          n = n.replace('fun ToolsScreen(onOpen: (String) -> Unit) {', 'fun ToolsScreen(onOpen: (String) -> Unit, onWatchAd: () -> Unit) {')
+          n = n.replace('Text("Useful tools for managing every file", fontSize = 12.sp, color = DIM,\\n            modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))', 'Text("Useful tools for managing every file", fontSize = 12.sp, color = DIM,\\n            modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))\\n        OutlinedButton(onClick = onWatchAd, modifier = Modifier.fillMaxWidth()) { Text("Watch an ad to support this app") }')
+          p.write_text(n, encoding="utf-8")
+
+          g = Path("app/build.gradle.kts")
+          gradle = g.read_text(encoding="utf-8")
+          gradle, count = re.subn(r'versionCode\\s*=\\s*23', 'versionCode = 24', gradle, count=1)
+          gradle, name_count = re.subn(r'versionName\\s*=\\s*"3\\.0\\.0"', 'versionName = "3.0.1"', gradle, count=1)
+          if not count or not name_count:
+              raise SystemExit("Expected build version 23 / 3.0.0 not found")
+          g.write_text(gradle, encoding="utf-8")
+          print("Interstitial navigation cap, opt-in rewarded ad and version 24/3.0.1 integrated")
+          PY
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
