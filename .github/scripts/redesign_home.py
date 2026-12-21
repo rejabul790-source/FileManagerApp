@@ -219,3 +219,16 @@ fun HomeScreen(onOpen: (String) -> Unit) {
     }
 }'''
 p.write_text(s[:start] + new + s[end:])
+
+# Keep the redesigned build installable as a new app update.
+g = Path("app/build.gradle.kts")
+gs = g.read_text()
+import re
+gs, n = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 23', gs, count=1)
+if n != 1:
+    raise SystemExit("Could not set redesigned versionCode")
+gs, n = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "3.0.0"', gs, count=1)
+if n != 1:
+    raise SystemExit("Could not set redesigned versionName")
+g.write_text(gs)
+print("Version 3.0.0 / 23 set.")
