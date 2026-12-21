@@ -504,13 +504,15 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
           s = p.read_text()
-          s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\nimport com.google.android.gms.ads.AdListener\nimport android.util.Log")
+          s = s.replace("import com.google.android.gms.ads.AdView", "import com.google.android.gms.ads.AdView\\nimport com.google.android.gms.ads.AdListener\\nimport android.util.Log")
           s = s.replace("import androidx.compose.foundation.layout.fillMaxWidth", "import androidx.compose.foundation.layout.fillMaxWidth" + chr(10) + "import androidx.compose.foundation.layout.height")
-          start = s.index("@Composable\nfun BannerAd() {")
-          end = s.index("\n@Composable\nfun AdGate", start)
-          banner = '''@Composable
+          start = s.index("@Composable\\nfun BannerAd() {")
+          gate_start = s.index("@Composable\\nfun AdGate(", start)
+          next_start = s.find("\\n@Composable", gate_start + len("@Composable\\nfun AdGate("))
+          if next_start < 0:
+              next_start = len(s)
+          banner = """@Composable
           fun BannerAd() {
-              val ctx = androidx.compose.ui.platform.LocalContext.current
               AndroidView(
                   modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(50.dp),
                   factory = { context ->
@@ -527,15 +529,8 @@ jobs:
                   }
               )
           }
-          '''
-          s = s[:start] + banner + "\n" + gate + s[next_start:]
-          # The project has no user-owned App Open ad-unit ID. Never ship Google's test App Open unit as if it were monetizing.
-          start = s.index("@Composable\nfun AdGate(")
-          gate_start = s.index("@Composable\nfun AdGate(", start)
-          next_start = s.find("\n@Composable", gate_start + len("@Composable\nfun AdGate("))
-          if next_start < 0:
-              next_start = len(s)
-          gate = '''@Composable
+          """
+          gate = """@Composable
           fun AdGate(activity: Activity, onDone: () -> Unit) {
               LaunchedEffect(Unit) { onDone() }
               Box(Modifier.fillMaxSize().background(Neon.bgBrush), contentAlignment = Alignment.Center) {
@@ -544,11 +539,11 @@ jobs:
                       Text("File Manager", color = Color.White, fontSize = 25.sp, modifier = Modifier.padding(top = 12.dp))
                   }
               }
-          }'''
-          s = s[:start] + gate + s[end:]
-          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\n', '')
+          }"""
+          s = s[:start] + banner + "\\n\\n" + gate + s[next_start:]
+          s = s.replace('import com.google.android.gms.ads.appopen.AppOpenAd\\n', '')
           p.write_text(s)
-          print("Adaptive real banner with diagnostic callbacks enabled; test App Open placement removed.")
+          print("Adaptive banner placement patched with load/failure diagnostics.")
           PY
           grep -q 'getCurrentOrientationAnchoredAdaptiveBannerAdSize' app/src/main/java/com/example/filemanager/MainActivity.kt
           grep -q 'Banner failed:' app/src/main/java/com/example/filemanager/MainActivity.kt
