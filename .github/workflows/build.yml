@@ -24,6 +24,29 @@ jobs:
           echo "Using: $best"
           unzip -q "$best"
 
+      - name: Upgrade AndroidX Fragment for Activity Result API
+        working-directory: FileManagerApp
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          # ActivityResult APIs require AndroidX Fragment 1.3.0 or newer.
+          # Pin a modern stable 1.8.x version to avoid the release lint fatal error.
+          pattern = r'(androidx\\.fragment:fragment(?:-ktx)?\\s*[:\\"]\\s*)[0-9.]+'
+          s2, count = re.subn(pattern, r'\\g<1>1.8.9', s)
+          if count == 0:
+              dep = '    implementation("androidx.fragment:fragment-ktx:1.8.9")\\n'
+              if "dependencies {" not in s:
+                  raise SystemExit("Gradle dependencies block not found")
+              s2 = s.replace("dependencies {", "dependencies {\\n" + dep, 1)
+          p.write_text(s2, encoding="utf-8")
+          print("AndroidX Fragment dependency upgraded for Activity Result API.")
+          PY
+          grep -n "androidx.fragment:fragment" app/build.gradle.kts
+
       - name: Apply Kotlin compile compatibility fixes
         working-directory: FileManagerApp
         run: |
