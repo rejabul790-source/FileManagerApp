@@ -485,24 +485,6 @@ jobs:
           print("Premium File Manager branding and navy/cyan/purple theme applied.")
           PY
 
-      - name: Set next installable app version
-        working-directory: FileManagerApp
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("app/build.gradle.kts")
-          s = p.read_text(encoding="utf-8")
-          s, n = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 24', s, count=1)
-          if n != 1:
-              raise SystemExit("Could not safely increment versionCode")
-          s, n = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "2.9.0"', s, count=1)
-          if n != 1:
-              raise SystemExit("Could not safely update versionName")
-          p.write_text(s, encoding="utf-8")
-          print("Set versionCode 24 / versionName 2.9.0")
-          PY
-
       - name: Apply complete premium reference home design
         working-directory: FileManagerApp
         run: |
