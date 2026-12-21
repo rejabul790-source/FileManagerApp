@@ -657,12 +657,12 @@ jobs:
           p.write_text(m, encoding="utf-8")
           g = Path("app/build.gradle.kts")
           s = g.read_text(encoding="utf-8")
-          s, c1 = re.subn(r'versionCode\s*=\s*24', 'versionCode = 25', s, count=1)
-          s, c2 = re.subn(r'versionName\s*=\s*"3\.0\.1"', 'versionName = "3.0.2"', s, count=1)
+          s, c1 = re.subn(r'versionCode\s*=\s*25', 'versionCode = 26', s, count=1)
+          s, c2 = re.subn(r'versionName\s*=\s*"3\.0\.2"', 'versionName = "3.0.3"', s, count=1)
           if not c1 or not c2:
-              raise SystemExit("Expected Build 70 version 24 / 3.0.1 not found")
+              raise SystemExit("Expected previous release version 25 / 3.0.2 not found")
           g.write_text(s, encoding="utf-8")
-          print("HTTPS-only manifest policy applied; version 25 / 3.0.2 configured.")
+          print("HTTPS-only manifest policy applied; version 26 / 3.0.3 configured.")
           PY
 
       - name: Build APK and Android App Bundle
@@ -741,10 +741,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk-and-aab
+          name: filemanager-release-playstore
           path: |
-            FileManagerApp/app/build/outputs/apk/debug/app-debug.apk
-            FileManagerApp/app/build/outputs/bundle/debug/app-debug.aab
             FileManagerApp/app/build/outputs/apk/release/app-release.apk
             FileManagerApp/app/build/outputs/bundle/release/app-release.aab
 
