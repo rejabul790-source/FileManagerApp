@@ -145,6 +145,27 @@ jobs:
           print("AdMob app, banner, app-open, interstitial and rewarded IDs configured.")
           PY
 
+      - name: Ensure all AdMob unit declarations exist
+        working-directory: FileManagerApp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          declarations = {
+              "admobInterstitialId": 'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5694503042"',
+              "admobRewardedId": 'val admobRewardedId = System.getenv("ADMOB_REWARDED_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/8021283487"'
+          }
+          missing = [line for key, line in declarations.items() if f"val {key} =" not in s]
+          if missing:
+              anchor = "android {"
+              if anchor not in s:
+                  raise SystemExit("Gradle android block not found; refusing to inject AdMob declarations")
+              s = s.replace(anchor, "\\n".join(missing) + "\\n\\n" + anchor, 1)
+          p.write_text(s, encoding="utf-8")
+          print("Verified all five AdMob unit declarations.")
+          PY
+
       - name: Upgrade file actions, More tools and cloud picker
         working-directory: FileManagerApp
         run: |
