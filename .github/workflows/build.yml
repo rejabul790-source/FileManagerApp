@@ -485,80 +485,24 @@ jobs:
           print("Premium File Manager branding and navy/cyan/purple theme applied.")
           PY
 
-      - name: Install-safe version and interstitial implementation
+      - name: Set next installable app version
         working-directory: FileManagerApp
         run: |
-          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("app/build.gradle.kts")
-          s = p.read_text()
-          if "import androidx.compose.foundation.layout.height" not in s:
-              s = s.replace("package com.example.filemanager\\n", "package com.example.filemanager\\n\\nimport androidx.compose.foundation.layout.height\\n", 1)
-          s = s.replace('versionCode = 16', 'versionCode = 23').replace('versionCode = 23', 'versionCode = 23').replace('versionName = "2.1.0"', 'versionName = "2.8.0"').replace('versionName = "2.2.0"', 'versionName = "2.8.0"')
-          p.write_text(s)
-
-          p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
-          s = p.read_text()
-          if "fun InterstitialNavigationAd(" not in s:
-              s = s.replace(
-                  '    BackHandler(enabled = screen != "home") { screen = "home" }',
-                  '    BackHandler(enabled = screen != "home") { screen = "home" }\n    InterstitialNavigationAd(screen)'
-              )
-              s += """
-
-          @Composable
-          private fun InterstitialNavigationAd(screen: String) {
-              val context = androidx.compose.ui.platform.LocalContext.current
-              var loaded by remember { mutableStateOf<com.google.android.gms.ads.interstitial.InterstitialAd?>(null) }
-              var previous by remember { mutableStateOf(screen) }
-              var changes by remember { mutableStateOf(0) }
-              fun requestAd() {
-                  com.google.android.gms.ads.interstitial.InterstitialAd.load(
-                      context,
-                      AD_INTERSTITIAL,
-                      AdRequest.Builder().build(),
-                      object : com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback() {
-                          override fun onAdLoaded(ad: com.google.android.gms.ads.interstitial.InterstitialAd) { loaded = ad }
-                          override fun onAdFailedToLoad(error: LoadAdError) { loaded = null }
-                      }
-                  )
-              }
-              LaunchedEffect(Unit) { requestAd() }
-              LaunchedEffect(screen) {
-                  if (screen != previous) {
-                      previous = screen
-                      changes++
-                      if (changes >= 5 && screen !in listOf("lock", "vault")) {
-                          val ad = loaded
-                          val activity = context as? Activity
-                          if (ad != null && activity != null) {
-                              ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                                  override fun onAdDismissedFullScreenContent() { loaded = null; requestAd() }
-                                  override fun onAdFailedToShowFullScreenContent(error: AdError) { loaded = null; requestAd() }
-                              }
-                              ad.show(activity)
-                              changes = 0
-                          }
-                      }
-                  }
-              }
-          }
-          """
-          p.write_text(s)
-
-          p = Path("app/src/main/java/com/example/filemanager/NewScreens.kt")
-          s = p.read_text()
-          needle = 'Text("Smart Files", fontSize = 12.sp, color = DIM)'
-          if 'Text("Everything in one place"' not in s:
-              s = s.replace(needle, needle + '\n                    Text("Everything in one place", fontSize = 10.sp, color = Neon.Cyan)')
-          p.write_text(s)
+          s = p.read_text(encoding="utf-8")
+          s, n = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 24', s, count=1)
+          if n != 1:
+              raise SystemExit("Could not safely increment versionCode")
+          s, n = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "2.9.0"', s, count=1)
+          if n != 1:
+              raise SystemExit("Could not safely update versionName")
+          p.write_text(s, encoding="utf-8")
+          print("Set versionCode 24 / versionName 2.9.0")
           PY
-          grep -q "fun InterstitialNavigationAd" app/src/main/java/com/example/filemanager/MainActivity.kt
-          grep -q "InterstitialAd.load" app/src/main/java/com/example/filemanager/MainActivity.kt
-          grep -q 'versionCode = 23' app/build.gradle.kts
-          echo "Version 2.4.0 and interstitial navigation placement verified."
-          
+
       - name: Apply complete premium reference home design
         working-directory: FileManagerApp
         run: |
