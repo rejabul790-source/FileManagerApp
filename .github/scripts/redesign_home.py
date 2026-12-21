@@ -193,6 +193,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 }
             }
         }
+        item { BannerAd() }
         item {
             val recent = remember(all) {
                 (all ?: emptyList()).asSequence().filter { it.size > 0L && !it.path.contains("/.") && !it.path.contains("/cache/") }
