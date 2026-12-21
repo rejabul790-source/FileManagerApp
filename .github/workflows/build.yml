@@ -647,7 +647,6 @@ jobs:
           gradle-version: 8.7
 
       - name: Configure release signing from GitHub secrets
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_STORE_PASSWORD != '' && secrets.RELEASE_KEY_PASSWORD != '' }}
         working-directory: FileManagerApp
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -680,7 +679,6 @@ jobs:
           echo "Release signing configured."
 
       - name: Build signed Play Store release AAB
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_STORE_PASSWORD != '' && secrets.RELEASE_KEY_PASSWORD != '' && secrets.RELEASE_KEY_ALIAS != '' }}
         working-directory: FileManagerApp
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
