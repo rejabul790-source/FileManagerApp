@@ -121,8 +121,8 @@ jobs:
               s = s.replace(
                   'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")',
                   'buildConfigField("String", "AD_APP_OPEN_ID", "\\\"$admobAppOpenId\\\"")\n'
-                  '        buildConfigField("String", "AD_INTERSTITIAL_ID", "\\\"$admobInterstitialId\\\"")\n'
-                  '        buildConfigField("String", "AD_REWARDED_ID", "\\\"$admobRewardedId\\\"")'
+                  '        buildConfigField("String", "AD_INTERSTITIAL_ID", "\\\"ca-app-pub-1045347731631276/5694503042\\\"")\n'
+                  '        buildConfigField("String", "AD_REWARDED_ID", "\\\"ca-app-pub-1045347731631276/8021283487\\\"")'
               )
           gradle.write_text(s, encoding="utf-8")
 
@@ -143,28 +143,6 @@ jobs:
               'const val AD_BANNER = BuildConfig.AD_BANNER_ID\nconst val AD_INTERSTITIAL = BuildConfig.AD_INTERSTITIAL_ID\nconst val AD_REWARDED = BuildConfig.AD_REWARDED_ID')
           activity.write_text(a, encoding="utf-8")
           print("AdMob app, banner, app-open, interstitial and rewarded IDs configured.")
-          PY
-
-      - name: Ensure all AdMob unit declarations exist
-        working-directory: FileManagerApp
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("app/build.gradle.kts")
-          s = p.read_text(encoding="utf-8")
-          declarations = [
-              'val admobInterstitialId = System.getenv("ADMOB_INTERSTITIAL_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/5694503042"',
-              'val admobRewardedId = System.getenv("ADMOB_REWARDED_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-1045347731631276/8021283487"'
-          ]
-          missing = [line for line in declarations if line.split(" = ", 1)[0] not in s]
-          if missing:
-              match = re.search(r"(?m)^android\\s*\\{", s)
-              if not match:
-                  raise SystemExit("Top-level android block not found")
-              s = s[:match.start()] + "\\n".join(missing) + "\\n\\n" + s[match.start():]
-          p.write_text(s, encoding="utf-8")
-          print("AdMob interstitial and rewarded declarations checked.")
           PY
 
       - name: Upgrade file actions, More tools and cloud picker
