@@ -528,10 +528,13 @@ jobs:
               )
           }
           '''
-          s = s[:start] + banner + s[end:]
+          s = s[:start] + banner + "\n" + gate + s[next_start:]
           # The project has no user-owned App Open ad-unit ID. Never ship Google's test App Open unit as if it were monetizing.
           start = s.index("@Composable\nfun AdGate(")
-          end = s.index("\n\n@Composable\nprivate fun InterstitialNavigationAd", start)
+          gate_start = s.index("@Composable\nfun AdGate(", start)
+          next_start = s.find("\n@Composable", gate_start + len("@Composable\nfun AdGate("))
+          if next_start < 0:
+              next_start = len(s)
           gate = '''@Composable
           fun AdGate(activity: Activity, onDone: () -> Unit) {
               LaunchedEffect(Unit) { onDone() }
