@@ -229,3 +229,42 @@ gs = gs.replace("versionCode = 16", "versionCode = 23", 1)
 gs = gs.replace('versionName = "2.1.0"', 'versionName = "3.0.0"', 1)
 g.write_text(gs)
 print("Version 3.0.0 / 23 set.")
+
+
+// Files tab: keep selection controls hidden until the user long-presses a row.
+screens = Path("app/src/main/java/com/example/filemanager/Screens.kt")
+ss = screens.read_text(encoding="utf-8")
+imp = "import androidx.compose.foundation.combinedClickable"
+if imp not in ss:
+    ss = ss.replace("import androidx.compose.foundation.clickable", "import androidx.compose.foundation.clickable\n" + imp, 1)
+old_row = """                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        if (selected.isNotEmpty()) toggle(e.file.path) else openEntry(e)
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = selected.contains(e.file.path),
+                        onCheckedChange = { toggle(e.file.path) }
+                    )"""
+new_row = """                Row(
+                    Modifier.fillMaxWidth().combinedClickable(
+                        onClick = {
+                            if (selected.isNotEmpty()) toggle(e.file.path) else openEntry(e)
+                        },
+                        onLongClick = { toggle(e.file.path) }
+                    ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (selected.isNotEmpty()) {
+                        Checkbox(
+                            checked = selected.contains(e.file.path),
+                            onCheckedChange = { toggle(e.file.path) }
+                        )
+                    }"""
+if old_row in ss:
+    ss = ss.replace(old_row, new_row, 1)
+elif new_row not in ss:
+    raise SystemExit("Files row selection block not found; refusing unsafe patch")
+screens.write_text(ss, encoding="utf-8")
+print("Files tab: checkbox hidden until long-press; tap opens item; selection mode toggles on tap.")
