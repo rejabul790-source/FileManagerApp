@@ -709,8 +709,8 @@ jobs:
           import re
           p = Path("app/build.gradle.kts")
           s = p.read_text(encoding="utf-8")
-          s, c1 = re.subn(r'versionCode\\s*=\\s*25', 'versionCode = 26', s, count=1)
-          s, c2 = re.subn(r'versionName\\s*=\\s*"3\\.0\\.2"', 'versionName = "3.0.3"', s, count=1)
+          s, c1 = re.subn(r'versionCode\s*=\s*25', 'versionCode = 26', s, count=1)
+          s, c2 = re.subn(r'versionName\s*=\s*"3\.0\.2"', 'versionName = "3.0.3"', s, count=1)
           if not c1 or not c2:
               raise SystemExit(f"Expected current version 25/3.0.2; code={c1}, name={c2}")
           p.write_text(s, encoding="utf-8")
