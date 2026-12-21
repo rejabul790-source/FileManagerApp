@@ -638,6 +638,14 @@ jobs:
           print("HTTPS-only manifest policy applied; version 25 / 3.0.2 configured.")
           PY
 
+      - name: Build APK and Android App Bundle
+        working-directory: FileManagerApp
+        run: gradle clean assembleDebug bundleDebug --no-daemon
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
       - name: Configure release signing from GitHub secrets
         if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_STORE_PASSWORD != '' && secrets.RELEASE_KEY_PASSWORD != '' }}
         working-directory: FileManagerApp
@@ -688,14 +696,6 @@ jobs:
           "$BT/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
           echo "Signed release AAB and APK verified."
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
-
-      - name: Build APK and Android App Bundle
-        working-directory: FileManagerApp
-        run: gradle clean assembleDebug bundleDebug --no-daemon
-
       - name: Verify APK package, SDK compatibility and signature
         working-directory: FileManagerApp
         shell: bash
@@ -720,6 +720,8 @@ jobs:
           path: |
             FileManagerApp/app/build/outputs/apk/debug/app-debug.apk
             FileManagerApp/app/build/outputs/bundle/debug/app-debug.aab
+            FileManagerApp/app/build/outputs/apk/release/app-release.apk
+            FileManagerApp/app/build/outputs/bundle/release/app-release.aab
 
       - name: Package patched source for code audit
         working-directory: FileManagerApp
