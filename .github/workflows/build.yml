@@ -658,11 +658,11 @@ jobs:
           g = Path("app/build.gradle.kts")
           s = g.read_text(encoding="utf-8")
           s, c1 = re.subn(r'versionCode\s*=\s*25', 'versionCode = 26', s, count=1)
-          s, c2 = re.subn(r'versionName\s*=\s*"3\.0\.2"', 'versionName = "3.0.3"', s, count=1)
+          s, c2 = re.subn(r'versionName\s*=\s*"3\.0\.2"', 'versionName = "3.0.2"', s, count=1)
           if not c1 or not c2:
-              raise SystemExit("Expected previous release version 25 / 3.0.2 not found")
+              raise SystemExit("Expected previous release version 24 / 3.0.1 not found")
           g.write_text(s, encoding="utf-8")
-          print("HTTPS-only manifest policy applied; version 26 / 3.0.3 configured.")
+          print("HTTPS-only manifest policy applied; version 25 / 3.0.2 configured.")
           PY
 
       - uses: gradle/actions/setup-gradle@v4
