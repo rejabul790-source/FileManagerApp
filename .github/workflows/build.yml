@@ -638,6 +638,56 @@ jobs:
           print("HTTPS-only manifest policy applied; version 25 / 3.0.2 configured.")
           PY
 
+      - name: Configure release signing from GitHub secrets
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_STORE_PASSWORD != '' && secrets.RELEASE_KEY_PASSWORD != '' }}
+        working-directory: FileManagerApp
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/upload-key.jks
+          test -s app/upload-key.jks
+          cat >> app/build.gradle.kts <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  create("playRelease") {
+                      storeFile = file("upload-key.jks")
+                      storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                      keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                      keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("playRelease")
+                      isMinifyEnabled = false
+                  }
+              }
+          }
+          GRADLE
+          echo "Release signing configured."
+
+      - name: Build signed Play Store release AAB
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_STORE_PASSWORD != '' && secrets.RELEASE_KEY_PASSWORD != '' && secrets.RELEASE_KEY_ALIAS != '' }}
+        working-directory: FileManagerApp
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          gradle bundleRelease assembleRelease --no-daemon
+          test -s app/build/outputs/bundle/release/app-release.aab
+          test -s app/build/outputs/apk/release/app-release.apk
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+          echo "Signed release AAB and APK verified."
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
