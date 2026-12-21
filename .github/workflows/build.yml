@@ -30,20 +30,24 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("app/build.gradle.kts")
           s = p.read_text(encoding="utf-8")
-          # ActivityResult APIs require AndroidX Fragment 1.3.0 or newer.
-          # Pin a modern stable 1.8.x version to avoid the release lint fatal error.
-          pattern = r'(androidx\\.fragment:fragment(?:-ktx)?\\s*[:\\"]\\s*)[0-9.]+'
-          s2, count = re.subn(pattern, r'\\g<1>1.8.9', s)
-          if count == 0:
-              dep = '    implementation("androidx.fragment:fragment-ktx:1.8.9")\\n'
+          dep = '    implementation("androidx.fragment:fragment-ktx:1.8.9")'
+          lines = s.splitlines()
+          found = False
+          for i, line in enumerate(lines):
+              if "androidx.fragment:fragment" in line:
+                  lines[i] = dep
+                  found = True
+                  break
+          if not found:
               if "dependencies {" not in s:
                   raise SystemExit("Gradle dependencies block not found")
-              s2 = s.replace("dependencies {", "dependencies {\\n" + dep, 1)
-          p.write_text(s2, encoding="utf-8")
-          print("AndroidX Fragment dependency upgraded for Activity Result API.")
+              s = s.replace("dependencies {", "dependencies {\\n" + dep, 1)
+          else:
+              s = "\\n".join(lines) + ("\\n" if s.endswith("\\n") else "")
+          p.write_text(s, encoding="utf-8")
+          print("AndroidX Fragment dependency upgraded.")
           PY
           grep -n "androidx.fragment:fragment" app/build.gradle.kts
 
