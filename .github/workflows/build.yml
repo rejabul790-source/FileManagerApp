@@ -933,7 +933,7 @@ jobs:
           GRADLE
           echo "Release signing configured."
 
-      - name: Set Play Store version 3.0.6 build 73
+      - name: Set Play Store version 3.0.6 build 74
         working-directory: FileManagerApp
         run: |
           python3 - <<'PY'
@@ -941,7 +941,7 @@ jobs:
           import re
           p = Path("app/build.gradle.kts")
           s = p.read_text(encoding="utf-8")
-          s, c1 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 73', s, count=1)
+          s, c1 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 74', s, count=1)
           s, c2 = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.0.5"', s, count=1)
           if c1 != 1 or c2 != 1:
               raise SystemExit(f"Could not set version; versionCode matches={c1}, versionName matches={c2}")
