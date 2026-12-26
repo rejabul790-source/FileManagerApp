@@ -643,7 +643,181 @@ jobs:
           print("Using Compose-compatible mutableStateOf for counters.")
           PY
 
-      - name: Play safety manifest hardening and build 72 version
+      - name: Replace AdMob with Unity Ads SDK and placements
+        working-directory: FileManagerApp
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path("app/build.gradle.kts")
+          g = gradle.read_text(encoding="utf-8")
+          g = re.sub(r'^.*com\\.google\\.android\\.gms:play-services-ads.*\\n', '', g, flags=re.M)
+          if 'com.unity3d.ads:unity-ads:4.21.0' not in g:
+              g = g.replace('dependencies {', 'dependencies {\\n    implementation("com.unity3d.ads:unity-ads:4.21.0")', 1)
+          g = re.sub(r'^val admobAppId = .*\\n', '', g, flags=re.M)
+          g = re.sub(r'^val admobBannerId = .*\\n', '', g, flags=re.M)
+          g = re.sub(r'^val admobAppOpenId = .*\\n', '', g, flags=re.M)
+          g = re.sub(r'^        manifestPlaceholders\\["admobAppId"\\] = .*\\n', '', g, flags=re.M)
+          g = re.sub(r'^        buildConfigField\\("String", "AD_(?:BANNER|APP_OPEN|INTERSTITIAL|REWARDED)_ID".*\\n', '', g, flags=re.M)
+          gradle.write_text(g, encoding="utf-8")
+
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          m = manifest.read_text(encoding="utf-8")
+          m = re.sub(r'\\s*<!-- Google TEST AdMob app id.*?-->\\s*<meta-data\\s+android:name="com\\.google\\.android\\.gms\\.ads\\.APPLICATION_ID".*?/>', '', m, flags=re.S)
+          manifest.write_text(m, encoding="utf-8")
+
+          main = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
+          a = main.read_text(encoding="utf-8")
+          a = re.sub(r'^import com\\.google\\.android\\.gms\\.ads\\..*\\n', '', a, flags=re.M)
+          a = a.replace('        MobileAds.initialize(this) { }\\n', '        UnityAdsHelper.initialize(applicationContext)\\n')
+          a = a.replace('                    BannerAd()\\n', '')
+          tail = a.find('// AdMob unit IDs')
+          if tail < 0:
+              raise SystemExit("Could not find original AdMob code section")
+          a = a[:tail] + '''
+          @Composable
+          fun AdGate(activity: Activity, onDone: () -> Unit) {
+              LaunchedEffect(Unit) {
+                  delay(700)
+                  onDone()
+              }
+              Box(Modifier.fillMaxSize().background(Neon.bgBrush), contentAlignment = Alignment.Center) {
+                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                      Image(painter = painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(96.dp))
+                      Text("File Manager", color = Color.White, fontSize = 25.sp, modifier = Modifier.padding(top = 12.dp))
+                      Text("Loading…", color = Color.White.copy(alpha = 0.7f))
+                  }
+              }
+          }
+
+          @Composable
+          fun InterstitialAdController(activity: Activity, navigationCount: Int) {
+              LaunchedEffect(navigationCount) {
+                  if (navigationCount > 0 && navigationCount % 5 == 0) {
+                      UnityAdsHelper.showInterstitial(activity)
+                  }
+              }
+          }
+
+          fun showRewardedAd(activity: Activity) {
+              UnityAdsHelper.showRewarded(activity)
+          }
+          '''
+          main.write_text(a, encoding="utf-8")
+
+          helper = Path("app/src/main/java/com/example/filemanager/UnityAdsHelper.kt")
+          helper.write_text('''package com.example.filemanager
+
+          import android.app.Activity
+          import android.content.Context
+          import android.util.Log
+          import com.unity3d.ads.IUnityAdsInitializationListener
+          import com.unity3d.ads.IUnityAdsLoadListener
+          import com.unity3d.ads.IUnityAdsShowListener
+          import com.unity3d.ads.UnityAds
+          import com.unity3d.ads.UnityAdsLoadOptions
+          import com.unity3d.ads.UnityAdsShowOptions
+
+          object UnityAdsHelper {
+              private const val GAME_ID = "800560027"
+              private const val INTERSTITIAL = "BP_Interstitial_Android"
+              private const val REWARDED = "BP_Rewarded_Android"
+              @Volatile private var initialized = false
+              @Volatile private var interstitialReady = false
+
+              fun initialize(context: Context) {
+                  if (initialized) return
+                  UnityAds.initialize(context, GAME_ID, true, object : IUnityAdsInitializationListener {
+                      override fun onInitializationComplete() {
+                          initialized = true
+                          Log.i("UnityAds", "Initialization successful")
+                          loadInterstitial()
+                      }
+                      override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError, message: String) {
+                          Log.e("UnityAds", "Initialization failed: $error $message")
+                      }
+                  })
+              }
+
+              private fun loadInterstitial() {
+                  if (!initialized) return
+                  UnityAds.load(INTERSTITIAL, object : IUnityAdsLoadListener {
+                      override fun onUnityAdsAdLoaded(placementId: String) {
+                          interstitialReady = true
+                          Log.i("UnityAds", "Interstitial loaded: $placementId")
+                      }
+                      override fun onUnityAdsFailedToLoad(placementId: String, error: UnityAds.UnityAdsLoadError, message: String) {
+                          interstitialReady = false
+                          Log.e("UnityAds", "Interstitial load failed: $error $message")
+                      }
+                  })
+              }
+
+              fun showInterstitial(activity: Activity) {
+                  if (!initialized || !interstitialReady) {
+                      Log.w("UnityAds", "Interstitial not ready yet")
+                      if (initialized) loadInterstitial()
+                      return
+                  }
+                  interstitialReady = false
+                  UnityAds.show(activity, INTERSTITIAL, object : IUnityAdsShowListener {
+                      override fun onUnityAdsShowFailure(placementId: String, error: UnityAds.UnityAdsShowError, message: String) {
+                          Log.e("UnityAds", "Interstitial show failed: $error $message")
+                          loadInterstitial()
+                      }
+                      override fun onUnityAdsShowStart(placementId: String) { Log.i("UnityAds", "Interstitial shown") }
+                      override fun onUnityAdsShowClick(placementId: String) { }
+                      override fun onUnityAdsShowComplete(placementId: String, state: UnityAds.UnityAdsShowCompletionState) {
+                          loadInterstitial()
+                      }
+                  })
+              }
+
+              fun showRewarded(activity: Activity) {
+                  if (!initialized) {
+                      Log.w("UnityAds", "Rewarded requested before initialization")
+                      return
+                  }
+                  UnityAds.load(REWARDED, object : IUnityAdsLoadListener {
+                      override fun onUnityAdsAdLoaded(placementId: String) {
+                          UnityAds.show(activity, REWARDED, object : IUnityAdsShowListener {
+                              override fun onUnityAdsShowFailure(id: String, error: UnityAds.UnityAdsShowError, message: String) {
+                                  Log.e("UnityAds", "Rewarded show failed: $error $message")
+                              }
+                              override fun onUnityAdsShowStart(id: String) { Log.i("UnityAds", "Rewarded shown") }
+                              override fun onUnityAdsShowClick(id: String) { }
+                              override fun onUnityAdsShowComplete(id: String, state: UnityAds.UnityAdsShowCompletionState) {
+                                  Log.i("UnityAds", "Rewarded completed: $state")
+                              }
+                          })
+                      }
+                      override fun onUnityAdsFailedToLoad(id: String, error: UnityAds.UnityAdsLoadError, message: String) {
+                          Log.e("UnityAds", "Rewarded load failed: $error $message")
+                      }
+                  })
+              }
+          }
+          ''', encoding="utf-8")
+
+          build = gradle.read_text(encoding="utf-8")
+          build, c1 = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 73', build, count=1)
+          build, c2 = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "3.0.5"', build, count=1)
+          if c1 != 1 or c2 != 1:
+              raise SystemExit(f"Could not set Unity build version: {c1}, {c2}")
+          gradle.write_text(build, encoding="utf-8")
+
+          assert "play-services-ads" not in gradle.read_text(encoding="utf-8")
+          assert "com.google.android.gms.ads.APPLICATION_ID" not in manifest.read_text(encoding="utf-8")
+          assert "UnityAdsHelper.initialize" in main.read_text(encoding="utf-8")
+          print("Unity Ads SDK 4.21.0, Game ID 800560027, interstitial and rewarded placements configured.")
+          PY
+          grep -q 'com.unity3d.ads:unity-ads:4.21.0' app/build.gradle.kts
+          grep -q 'BP_Interstitial_Android' app/src/main/java/com/example/filemanager/UnityAdsHelper.kt
+          grep -q 'BP_Rewarded_Android' app/src/main/java/com/example/filemanager/UnityAdsHelper.kt
+
+      - name: Play safety manifest hardening and build 73 version
         working-directory: FileManagerApp
         run: |
           python3 - <<'PY'
@@ -705,12 +879,12 @@ jobs:
           import re
           p = Path("app/build.gradle.kts")
           s = p.read_text(encoding="utf-8")
-          s, c1 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 72', s, count=1)
-          s, c2 = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.0.4"', s, count=1)
+          s, c1 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 73', s, count=1)
+          s, c2 = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.0.5"', s, count=1)
           if c1 != 1 or c2 != 1:
               raise SystemExit(f"Could not set version; versionCode matches={c1}, versionName matches={c2}")
           p.write_text(s, encoding="utf-8")
-          print("Play Store version set to 3.0.4 (versionCode 72).")
+          print("Play Store version set to 3.0.5 (versionCode 73).")
           PY
 
       - name: Build signed Play Store release AAB
