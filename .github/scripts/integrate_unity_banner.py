@@ -4,6 +4,7 @@ p = Path("app/src/main/java/com/example/filemanager/MainActivity.kt")
 s = p.read_text(encoding="utf-8")
 
 imports = [
+    "import android.util.Log",
     "import android.view.Gravity",
     "import android.view.View",
     "import android.view.ViewGroup",
