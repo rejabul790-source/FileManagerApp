@@ -870,6 +870,15 @@ jobs:
           grep -q 'BannerAd.load' app/src/main/java/com/example/filemanager/MainActivity.kt
           echo "Unity banner placement wired into the app bottom navigation."
 
+      - name: Verify Unity banner API compatibility
+        working-directory: FileManagerApp
+        run: |
+          set -euo pipefail
+          grep -q 'BannerConfiguration.Builder' app/src/main/java/com/example/filemanager/MainActivity.kt
+          grep -q 'LoadListener<BannerAd>' app/src/main/java/com/example/filemanager/MainActivity.kt
+          ! grep -q 'BannerLoadConfiguration\|BannerLoadListener' app/src/main/java/com/example/filemanager/MainActivity.kt
+          echo "Unity Ads 4.21 banner API signatures verified."
+
       - name: Play safety manifest hardening and build 74 version
         working-directory: FileManagerApp
         run: |
