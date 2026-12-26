@@ -877,6 +877,185 @@ jobs:
           ! grep -q 'BannerLoadConfiguration\|BannerLoadListener' app/src/main/java/com/example/filemanager/MainActivity.kt
           echo "Unity Ads 4.21 banner API signatures verified."
 
+      - name: Fix launch, banner and rewarded ad flow for production
+        working-directory: FileManagerApp
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("app/src/main/java/com/example/filemanager")
+          helper = root / "UnityAdsHelper.kt"
+          helper.write_text("""package com.example.filemanager
+
+          import android.app.Activity
+          import android.content.Context
+          import android.os.Handler
+          import android.os.Looper
+          import android.util.Log
+          import com.unity3d.ads.IUnityAdsInitializationListener
+          import com.unity3d.ads.IUnityAdsLoadListener
+          import com.unity3d.ads.IUnityAdsShowListener
+          import com.unity3d.ads.UnityAds
+
+          object UnityAdsHelper {
+              private const val GAME_ID = "800560027"
+              private const val INTERSTITIAL = "BP_Interstitial_Android"
+              private const val REWARDED = "BP_Rewarded_Android"
+              private val main = Handler(Looper.getMainLooper())
+              @Volatile private var initialized = false
+              @Volatile private var startupRequested = false
+              @Volatile private var startupFinished = false
+              @Volatile private var rewardedInProgress = false
+              private var startupActivity: Activity? = null
+              private var startupCallback: (() -> Unit)? = null
+
+              fun initialize(context: Context) {
+                  if (initialized) return
+                  UnityAds.initialize(context.applicationContext, GAME_ID, false,
+                      object : IUnityAdsInitializationListener {
+                          override fun onInitializationComplete() {
+                              initialized = true
+                              Log.i("UnityAds", "Production initialization successful")
+                              if (startupRequested) loadStartupInterstitial()
+                          }
+                          override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError, message: String) {
+                              Log.e("UnityAds", "Initialization failed: $error $message")
+                              finishStartup()
+                          }
+                      })
+              }
+
+              fun showStartupInterstitial(activity: Activity, onFinished: () -> Unit) {
+                  if (startupRequested) {
+                      if (startupFinished) onFinished()
+                      return
+                  }
+                  startupRequested = true
+                  startupActivity = activity
+                  startupCallback = onFinished
+                  main.postDelayed({ finishStartup() }, 10000L)
+                  if (initialized) loadStartupInterstitial()
+              }
+
+              private fun loadStartupInterstitial() {
+                  if (startupFinished) return
+                  val activity = startupActivity
+                  if (activity == null || activity.isFinishing) {
+                      finishStartup()
+                      return
+                  }
+                  UnityAds.load(INTERSTITIAL, object : IUnityAdsLoadListener {
+                      override fun onUnityAdsAdLoaded(placementId: String) {
+                          if (startupFinished) return
+                          val current = startupActivity
+                          if (current == null || current.isFinishing) {
+                              finishStartup()
+                              return
+                          }
+                          UnityAds.show(current, INTERSTITIAL, object : IUnityAdsShowListener {
+                              override fun onUnityAdsShowFailure(id: String, error: UnityAds.UnityAdsShowError, message: String) {
+                                  Log.e("UnityAds", "Launch ad show failed: $error $message")
+                                  finishStartup()
+                              }
+                              override fun onUnityAdsShowStart(id: String) {
+                                  Log.i("UnityAds", "One launch interstitial shown")
+                              }
+                              override fun onUnityAdsShowClick(id: String) { }
+                              override fun onUnityAdsShowComplete(id: String, state: UnityAds.UnityAdsShowCompletionState) {
+                                  Log.i("UnityAds", "Launch ad completed: $state")
+                                  finishStartup()
+                              }
+                          })
+                      }
+                      override fun onUnityAdsFailedToLoad(id: String, error: UnityAds.UnityAdsLoadError, message: String) {
+                          Log.e("UnityAds", "Launch ad load failed: $error $message")
+                          finishStartup()
+                      }
+                  })
+              }
+
+              private fun finishStartup() {
+                  if (startupFinished) return
+                  startupFinished = true
+                  val callback = startupCallback
+                  startupCallback = null
+                  startupActivity = null
+                  main.post { callback?.invoke() }
+              }
+
+              fun showRewarded(activity: Activity) {
+                  if (!initialized || rewardedInProgress || activity.isFinishing) {
+                      Log.w("UnityAds", "Rewarded ad ignored: not ready or already in progress")
+                      return
+                  }
+                  rewardedInProgress = true
+                  UnityAds.load(REWARDED, object : IUnityAdsLoadListener {
+                      override fun onUnityAdsAdLoaded(placementId: String) {
+                          if (activity.isFinishing) {
+                              rewardedInProgress = false
+                              return
+                          }
+                          UnityAds.show(activity, REWARDED, object : IUnityAdsShowListener {
+                              override fun onUnityAdsShowFailure(id: String, error: UnityAds.UnityAdsShowError, message: String) {
+                                  Log.e("UnityAds", "Rewarded show failed: $error $message")
+                                  rewardedInProgress = false
+                              }
+                              override fun onUnityAdsShowStart(id: String) {
+                                  Log.i("UnityAds", "User-requested rewarded ad started")
+                              }
+                              override fun onUnityAdsShowClick(id: String) { }
+                              override fun onUnityAdsShowComplete(id: String, state: UnityAds.UnityAdsShowCompletionState) {
+                                  Log.i("UnityAds", "Rewarded ad completed: $state")
+                                  rewardedInProgress = false
+                              }
+                          })
+                      }
+                      override fun onUnityAdsFailedToLoad(id: String, error: UnityAds.UnityAdsLoadError, message: String) {
+                          Log.e("UnityAds", "Rewarded load failed: $error $message")
+                          rewardedInProgress = false
+                      }
+                  })
+              }
+          }
+          """, encoding="utf-8")
+
+          main = root / "MainActivity.kt"
+          a = main.read_text(encoding="utf-8")
+          a = a.replace("    InterstitialAdController(activity, navigationCount)\n", "")
+          a = a.replace('''fun AdGate(activity: Activity, onDone: () -> Unit) {
+              LaunchedEffect(Unit) {
+                  delay(700)
+                  onDone()
+              }''', '''fun AdGate(activity: Activity, onDone: () -> Unit) {
+              LaunchedEffect(Unit) {
+                  UnityAdsHelper.showStartupInterstitial(activity, onDone)
+              }''')
+          a = re.sub(r'@Composable\nfun InterstitialAdController\(activity: Activity, navigationCount: Int\) \{.*?\n\}\n\nfun showRewardedAd',
+                     'fun showRewardedAd', a, flags=re.S)
+          a = a.replace('.fillMaxWidth().height(50.dp)', '.fillMaxWidth().height(56.dp).background(Color(0xFF0C1D3B))')
+          if "UnityAdsHelper.showStartupInterstitial(activity, onDone)" not in a:
+              raise SystemExit("Launch ad gate patch failed")
+          if "InterstitialAdController(activity, navigationCount)" in a:
+              raise SystemExit("Automatic interstitial controller call remains")
+          main.write_text(a, encoding="utf-8")
+
+          gradle = Path("app/build.gradle.kts")
+          g = gradle.read_text(encoding="utf-8")
+          g, count = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 75', g, count=1)
+          g, name_count = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.0.7"', g, count=1)
+          if count != 1 or name_count != 1:
+              raise SystemExit("Could not set versionCode 75 / versionName 3.0.7")
+          gradle.write_text(g, encoding="utf-8")
+
+          print("Production Unity Ads: one launch interstitial, persistent bottom banner, click-only guarded rewarded ad.")
+          PY
+          grep -q 'UnityAds.initialize(context.applicationContext, GAME_ID, false' app/src/main/java/com/example/filemanager/UnityAdsHelper.kt
+          grep -q 'UnityAdsHelper.showStartupInterstitial(activity, onDone)' app/src/main/java/com/example/filemanager/MainActivity.kt
+          grep -q 'rewardedInProgress' app/src/main/java/com/example/filemanager/UnityAdsHelper.kt
+          ! grep -q 'InterstitialAdController(activity, navigationCount)' app/src/main/java/com/example/filemanager/MainActivity.kt
+
       - name: Play safety manifest hardening and build 74 version
         working-directory: FileManagerApp
         run: |
