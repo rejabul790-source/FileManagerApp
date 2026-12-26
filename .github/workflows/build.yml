@@ -643,7 +643,7 @@ jobs:
           print("Using Compose-compatible mutableStateOf for counters.")
           PY
 
-      - name: Play safety manifest hardening and build 71 version
+      - name: Play safety manifest hardening and build 72 version
         working-directory: FileManagerApp
         run: |
           python3 - <<'PY'
@@ -705,12 +705,12 @@ jobs:
           import re
           p = Path("app/build.gradle.kts")
           s = p.read_text(encoding="utf-8")
-          s, c1 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 71', s, count=1)
+          s, c1 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 72', s, count=1)
           s, c2 = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.0.4"', s, count=1)
           if c1 != 1 or c2 != 1:
               raise SystemExit(f"Could not set version; versionCode matches={c1}, versionName matches={c2}")
           p.write_text(s, encoding="utf-8")
-          print("Play Store version set to 3.0.3 (versionCode 26).")
+          print("Play Store version set to 3.0.4 (versionCode 72).")
           PY
 
       - name: Build signed Play Store release AAB
