@@ -907,6 +907,7 @@ jobs:
               @Volatile private var initialized = false
               @Volatile private var startupRequested = false
               @Volatile private var startupFinished = false
+              @Volatile private var startupAdShowing = false
               @Volatile private var rewardedInProgress = false
               private var startupActivity: Activity? = null
               private var startupCallback: (() -> Unit)? = null
@@ -922,7 +923,7 @@ jobs:
                           }
                           override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError, message: String) {
                               Log.e("UnityAds", "Initialization failed: $error $message")
-                              finishStartup()
+                              if (startupRequested) finishStartup()
                           }
                       })
               }
@@ -935,7 +936,7 @@ jobs:
                   startupRequested = true
                   startupActivity = activity
                   startupCallback = onFinished
-                  main.postDelayed({ finishStartup() }, 10000L)
+                  main.postDelayed({ if (!startupAdShowing) finishStartup() }, 10000L)
                   if (initialized) loadStartupInterstitial()
               }
 
@@ -960,6 +961,7 @@ jobs:
                                   finishStartup()
                               }
                               override fun onUnityAdsShowStart(id: String) {
+                                  startupAdShowing = true
                                   Log.i("UnityAds", "One launch interstitial shown")
                               }
                               override fun onUnityAdsShowClick(id: String) { }
@@ -979,6 +981,7 @@ jobs:
               private fun finishStartup() {
                   if (startupFinished) return
                   startupFinished = true
+                  startupAdShowing = false
                   val callback = startupCallback
                   startupCallback = null
                   startupActivity = null
