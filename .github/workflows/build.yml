@@ -24,6 +24,37 @@ jobs:
           echo "Using: $best"
           unzip -q "$best"
 
+      - name: Upgrade Kotlin compiler and Compose plugin
+        working-directory: FileManagerApp
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("build.gradle.kts")
+          s = root.read_text(encoding="utf-8")
+          s, c1 = re.subn(r'id\\("org\\.jetbrains\\.kotlin\\.android"\\) version "[^"]+" apply false',
+                          'id("org.jetbrains.kotlin.android") version "2.1.21" apply false', s, count=1)
+          if c1 != 1:
+              raise SystemExit("Kotlin Android plugin declaration not found")
+          if 'id("org.jetbrains.kotlin.plugin.compose")' not in s:
+              s = s.replace('id("org.jetbrains.kotlin.android") version "2.1.21" apply false',
+                            'id("org.jetbrains.kotlin.android") version "2.1.21" apply false\\n'
+                            '    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21" apply false', 1)
+          root.write_text(s, encoding="utf-8")
+
+          app = Path("app/build.gradle.kts")
+          a = app.read_text(encoding="utf-8")
+          if 'id("org.jetbrains.kotlin.plugin.compose")' not in a:
+              a = a.replace('id("org.jetbrains.kotlin.android")',
+                            'id("org.jetbrains.kotlin.android")\\n    id("org.jetbrains.kotlin.plugin.compose")', 1)
+          a = re.sub(r'^\\s*composeOptions\\s*\\{[^}]*\\}\\s*\\n', '', a, flags=re.M)
+          app.write_text(a, encoding="utf-8")
+          print("Kotlin 2.1.21 and matching Compose compiler plugin configured.")
+          PY
+          grep -n 'kotlin.android\|kotlin.plugin.compose' build.gradle.kts app/build.gradle.kts
+          ! grep -q 'kotlinCompilerExtensionVersion' app/build.gradle.kts
+
       - name: Upgrade AndroidX Fragment for Activity Result API
         working-directory: FileManagerApp
         run: |
@@ -871,7 +902,7 @@ jobs:
           GRADLE
           echo "Release signing configured."
 
-      - name: Set Play Store version 3.0.4 build 71
+      - name: Set Play Store version 3.0.5 build 73
         working-directory: FileManagerApp
         run: |
           python3 - <<'PY'
