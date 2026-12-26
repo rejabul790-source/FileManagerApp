@@ -738,6 +738,19 @@ jobs:
           '''
           main.write_text(a, encoding="utf-8")
 
+          # The legacy AdMob BannerAd composable is not part of the Unity Ads SDK.
+          # Remove its stale call from the Home screen so release compilation can proceed.
+          screens = Path("app/src/main/java/com/example/filemanager/NewScreens.kt")
+          ns = screens.read_text(encoding="utf-8")
+          ns, removed = re.subn(r'^\\s*BannerAd\\(\\)\\s*\\n', '', ns, flags=re.M)
+          if removed == 0 and "BannerAd()" in ns:
+              ns = ns.replace("BannerAd()", "")
+              removed = 1
+          if "BannerAd()" in ns:
+              raise SystemExit("Legacy BannerAd call remains in NewScreens.kt")
+          screens.write_text(ns, encoding="utf-8")
+          print(f"Removed {removed} stale AdMob BannerAd call(s) from NewScreens.kt.")
+
           helper = Path("app/src/main/java/com/example/filemanager/UnityAdsHelper.kt")
           helper.write_text('''package com.example.filemanager
 
