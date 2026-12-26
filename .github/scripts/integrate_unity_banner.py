@@ -12,8 +12,9 @@ imports = [
     "import androidx.compose.foundation.layout.height",
     "import androidx.compose.runtime.DisposableEffect",
     "import com.unity3d.ads.BannerAd",
-    "import com.unity3d.ads.BannerLoadConfiguration",
-    "import com.unity3d.ads.BannerLoadListener",
+    "import com.unity3d.ads.BannerConfiguration",
+    "import com.unity3d.ads.LoadListener",
+    
     "import com.unity3d.ads.BannerShowListener",
     "import com.unity3d.ads.BannerSize",
     "import com.unity3d.ads.UnityAdsError",
@@ -57,13 +58,14 @@ fun UnityBannerAd() {
                 Log.e("UnityAds", "Banner failed to show: ${error.message}")
             }
         }
-        val config = BannerLoadConfiguration.Builder(
+        val config = BannerConfiguration.Builder(
             "BP_Banner_Android",
-            BannerSize(320, 50)
-        ).withListener(showListener).build()
+            BannerSize(320, 50),
+            showListener
+        ).build()
 
-        BannerAd.load(config, object : BannerLoadListener {
-            override fun onBannerLoaded(ad: BannerAd?, error: UnityAdsError?) {
+        BannerAd.load(config, object : LoadListener<BannerAd> {
+            override fun onAdLoaded(ad: BannerAd?, error: UnityAdsError?) {
                 if (ad != null && error == null) {
                     loadedBanner = ad
                     Log.i("UnityAds", "Banner loaded: BP_Banner_Android")
